@@ -71,5 +71,13 @@
     "path": "jgenesis-wasm/jgenesis",
     "entry": "jgenesis.sdk.js",
     "app": "app/app.js"
+  },
+  "qwasm": {
+    "repo": "wasm-gaming/qwasm",
+    "version": "0.2.0",
+    "asset": "qwasm.tar.gz",
+    "path": "qwasm/qwasm",
+    "entry": "qwasm.sdk.js",
+    "app": "app/app.js"
   }
 }
