@@ -156,6 +156,26 @@ export const GAMES = [
     },
   },
   {
+    slug: 'quake',
+    category: 'retro-moderno',
+    kind: 'game',
+    title: 'Quake',
+    year: 1996,
+    description: {
+      en: 'Quake’s original software renderer, in widescreen, with your saves, mouse and gamepad. You bring pak0.pak, and pak1.pak for the full game.',
+      es: 'El renderizador por software original de Quake, en pantalla ancha, con tus partidas, ratón y mando. El pak0.pak lo aportas tú, y el pak1.pak si tienes el juego completo.',
+    },
+    engine: 'qwasm',
+    status: 'ready',
+    cover: '/assets/covers/quake_cover.jpg',
+    accent: '#8f3f1d',
+    install: {
+      pak0: { file: 'pak0.pak', accept: ['.pak'], label: { en: 'Quake’s pak0.pak', es: 'pak0.pak de Quake' } },
+      // The shareware episode is pak0.pak alone.
+      pak1: { file: 'pak1.pak', accept: ['.pak'], label: { en: 'pak1.pak, the full game', es: 'pak1.pak, el juego completo' }, optional: true },
+    },
+  },
+  {
     slug: 'neogeo',
     category: 'emuladores',
     kind: 'emulator',

@@ -26,7 +26,7 @@ ENGINE_SPECS_SRC=../engine-specs/dist ENGINE_SRC_RSDKV4=../rsdkv4-wasm/dist/rsdk
   keyboard and gamepad navigation), `src/components/` (`Hero`, `InstallDialog`, `Notice`),
   `src/lib/` (`storage`, `library`, `input`).
 - **Categories** (`src/lib/catalog.js`): *Retro moderno* (decompiled/ported games: RSDK,
-  Celeste…) and *Emuladores* (systems, each with its own ROM library). A game is a data entry
+  Celeste, Quake…) and *Emuladores* (systems, each with its own ROM library). A game is a data entry
   with `engine`, `kind`, `status` and the files it `install`s — never a page.
 - **Engines** pinned in `src/lib/engines.json`, fetched from GitHub Releases at build time
   (`scripts/fetch-engines.mjs`), served same-origin from `/engines/<id>/`. The npm packages carry
