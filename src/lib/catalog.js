@@ -187,6 +187,7 @@ export const GAMES = [
     },
     engine: 'qwasm2',
     status: 'ready',
+    cover: '/assets/covers/quake2_cover.jpg',
     accent: '#5c6b2f',
     install: {
       pak0: { file: 'pak0.pak', accept: ['.pak'], label: { en: 'Quake II’s pak0.pak', es: 'pak0.pak de Quake II' } },
