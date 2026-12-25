@@ -176,6 +176,26 @@ export const GAMES = [
     },
   },
   {
+    slug: 'quake2',
+    category: 'retro-moderno',
+    kind: 'game',
+    title: 'Quake II',
+    year: 1997,
+    description: {
+      en: 'Yamagi Quake II, in widescreen, on your graphics card or with the original software renderer, with your saves, mouse, gamepad or touch. You bring pak0.pak, the demo’s or the full game’s.',
+      es: 'Yamagi Quake II en pantalla ancha, con tu tarjeta gráfica o con el renderizador por software original, tus partidas y ratón, mando o táctil. El pak0.pak lo aportas tú, el de la demo o el del juego completo.',
+    },
+    engine: 'qwasm2',
+    status: 'ready',
+    accent: '#5c6b2f',
+    install: {
+      pak0: { file: 'pak0.pak', accept: ['.pak'], label: { en: 'Quake II’s pak0.pak', es: 'pak0.pak de Quake II' } },
+      // The demo is pak0.pak alone; the 3.20 update added the other two.
+      pak1: { file: 'pak1.pak', accept: ['.pak'], label: { en: 'pak1.pak, of the full game', es: 'pak1.pak, del juego completo' }, optional: true },
+      pak2: { file: 'pak2.pak', accept: ['.pak'], label: { en: 'pak2.pak, of the full game', es: 'pak2.pak, del juego completo' }, optional: true },
+    },
+  },
+  {
     slug: 'neogeo',
     category: 'emuladores',
     kind: 'emulator',

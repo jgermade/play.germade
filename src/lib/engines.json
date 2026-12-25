@@ -79,5 +79,13 @@
     "path": "qwasm/qwasm",
     "entry": "qwasm.sdk.js",
     "app": "app/app.js"
+  },
+  "qwasm2": {
+    "repo": "wasm-gaming/qwasm2",
+    "version": "0.2.0",
+    "asset": "qwasm2.tar.gz",
+    "path": "qwasm2/qwasm2",
+    "entry": "qwasm2.sdk.js",
+    "app": "app/app.js"
   }
 }
