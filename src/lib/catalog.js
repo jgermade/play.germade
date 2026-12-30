@@ -197,6 +197,24 @@ export const GAMES = [
     },
   },
   {
+    slug: 'ghoulsnghosts',
+    category: 'retro-moderno',
+    kind: 'game',
+    title: 'Ghouls’n Ghosts',
+    year: 1988,
+    description: {
+      en: 'The arcade game on a new engine written in Rust: widescreen, saved games, and keyboard, gamepad or touch. You bring the arcade ROM set, a .zip.',
+      es: 'La recreativa con un motor nuevo escrito en Rust: pantalla ancha, partidas guardadas y teclado, mando o táctil. El set de ROMs de la recreativa, un .zip, lo aportas tú.',
+    },
+    engine: 'gng',
+    status: 'ready',
+    cover: '/assets/covers/gng_cover.jpg',
+    accent: '#c2410c',
+    install: {
+      rom: { file: 'ghouls.zip', accept: ['.zip'], label: { en: 'Ghouls’n Ghosts’ ROM set (ghouls.zip)', es: 'Set de ROMs de Ghouls’n Ghosts (ghouls.zip)' } },
+    },
+  },
+  {
     slug: 'neogeo',
     category: 'emuladores',
     kind: 'emulator',

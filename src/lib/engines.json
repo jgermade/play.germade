@@ -87,5 +87,13 @@
     "path": "qwasm2/qwasm2",
     "entry": "qwasm2.sdk.js",
     "app": "app/app.js"
+  },
+  "gng": {
+    "repo": "jgermade/gng",
+    "version": "0.3.0",
+    "asset": "gng.tar.gz",
+    "path": "gng",
+    "entry": "gng.sdk.js",
+    "app": "app/app.js"
   }
 }
