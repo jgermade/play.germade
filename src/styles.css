@@ -126,6 +126,13 @@ kbd {
 .cta.is-focused { outline: 2px solid #fff; outline-offset: 4px; }
 .cta.is-ghost { background: rgb(255 255 255 / 0.08); color: var(--text); border: 1px solid var(--line-strong); box-shadow: none; backdrop-filter: blur(12px); padding: 0 1.4rem; }
 
+/* The engine of a game that several can play: one pill, split. */
+.hero-engines { display: inline-flex; align-items: center; gap: 4px; height: 50px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 999px; }
+.hero-engines button { height: 100%; padding: 0 1rem; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 0.85rem var(--ui); white-space: nowrap; }
+.hero-engines button:hover { color: var(--text); }
+.hero-engines button.is-current { background: rgb(255 255 255 / 0.16); color: var(--text); }
+.hero-engines button.is-focused { outline: 2px solid #fff; outline-offset: 2px; }
+
 /* ---------- Rows and square tiles ---------- */
 
 /* The same layout on every size: each row is a grid, and a tile's details open under its

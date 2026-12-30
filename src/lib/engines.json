@@ -95,5 +95,13 @@
     "path": "gng",
     "entry": "gng.sdk.js",
     "app": "app/app.js"
+  },
+  "hedge": {
+    "repo": "jgermade/nativemd-hedge",
+    "version": "0.1.0",
+    "asset": "hedge.tar.gz",
+    "path": "hedge",
+    "entry": "hedge.sdk.js",
+    "app": "app/app.js"
   }
 }

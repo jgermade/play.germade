@@ -8,8 +8,9 @@ import Hero from './components/Hero.html';
 import Notice from './components/Notice.html';
 import RomDrawer from './views/RomDrawer.html';
 
+import { enginesOf } from './helpers/game-engines.js';
 import { rows } from './lib/catalog.js';
-import { library, refresh, uninstall } from './lib/library.service.js';
+import { chooseEngine, chosen, isInstalled, refresh, uninstall } from './lib/library.service.js';
 import { onAction } from './lib/input.service.js';
 import * as romLibrary from './lib/rom-library.service.js';
 import { guardFileDrops } from './lib/drop-guard.js';
@@ -43,7 +44,10 @@ const l10n = { i18n, t, tx, plural, setLanguage, otherLanguage };
 App.mount('#app', {
   rows: rows(),
   l10n,
-  library,
+  chosen,
+  isInstalled,
+  chooseEngine,
+  enginesOf,
   shell,
   refresh,
   uninstall,
