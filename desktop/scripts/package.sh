@@ -13,9 +13,12 @@ case "$(uname -s)-$(uname -m)" in
 esac
 name=play-germade-$version-$system
 out=dist/$name
+flags=
 program=$out resources=$out
 if [[ $system == macos-arm64 ]]; then
   export MACOSX_DEPLOYMENT_TARGET=11.0
+  # SDL asks which macOS it is on with a function of clang's own library, that Rust does not link.
+  flags="-Clink-arg=$(clang -print-runtime-dir)/libclang_rt.osx.a"
   app=$out/play.germade.app
   program=$app/Contents/MacOS resources=$app/Contents/Resources
 fi
@@ -24,7 +27,7 @@ sha256() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum
 node ../scripts/export-desktop-catalog.mjs
 git diff --quiet -- catalog.json || echo "catalog.json was old: it has been made again" >&2
 # The paths of this machine stay out of the program.
-RUSTFLAGS="--remap-path-prefix=$PWD=. --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo" cargo build --release --locked
+RUSTFLAGS="$flags --remap-path-prefix=$PWD=. --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo" cargo build --release --locked
 
 rm -rf "${out:?}" "$out.tar.gz" "$out.zip"
 mkdir -p "$program" "$resources/covers" "$resources/engines" "$resources/licenses" .cache
