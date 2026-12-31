@@ -1,0 +1,57 @@
+name: Desktop
+
+# The desktop launcher (desktop/): checks it and leaves its package as an artifact. It publishes nothing.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'desktop/**'
+      - 'src/lib/catalog.js'
+      - 'scripts/export-desktop-catalog.mjs'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+            desktop/.cache
+          key: desktop-${{ hashFiles('desktop/Cargo.lock', 'desktop/rust-toolchain.toml', 'desktop/engines.json') }}
+      # What SDL3 needs to be compiled with X11, Wayland and sound.
+      - name: Install SDL3's dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends cmake pkg-config \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev \
+            libdrm-dev libgbm-dev libdbus-1-dev libudev-dev libpipewire-0.3-dev libpulse-dev libasound2-dev libdecor-0-dev
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-germade-linux-x86_64
+          path: desktop/dist/*.tar.gz
+          if-no-files-found: error

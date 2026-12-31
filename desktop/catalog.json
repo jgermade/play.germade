@@ -1,0 +1,88 @@
+[
+  {
+    "slug": "sonic2",
+    "title": "Sonic the Hedgehog 2",
+    "year": 1992,
+    "description": {
+      "en": "The Mega Drive original as C, without an emulator: widescreen, two players, mods, savestates and a menu of its own, in English. You bring the ROM.",
+      "es": "El original de Mega Drive en C, sin emulador: pantalla ancha, dos jugadores, mods, savestates y su propio menú, en inglés. La ROM la aportas tú."
+    },
+    "cover": "sonic2_cover.jpg",
+    "accent": "#0e7490",
+    "engine": "hedge",
+    "files": [
+      {
+        "file": "sonic2.bin",
+        "accept": [
+          ".bin",
+          ".md",
+          ".gen"
+        ],
+        "sha256": "193bc4064ce0daf27ea9e908ed246d87ec576cc294833badebb590b6ad8e8f6b",
+        "label": {
+          "en": "Sonic 2’s Mega Drive ROM (revision 01)",
+          "es": "ROM de Mega Drive de Sonic 2 (revisión 01)"
+        },
+        "optional": false
+      },
+      {
+        "file": "definitive.bin",
+        "accept": [
+          ".bin",
+          ".md",
+          ".gen"
+        ],
+        "sha256": "b79b1e1f5afe10116def2e0f931f9555c04dc578c8cdc3acc703275ce401cc41",
+        "label": {
+          "en": "Sonic 1 Definitive’s ROM, for its sprites",
+          "es": "ROM de Sonic 1 Definitive, para sus sprites"
+        },
+        "optional": true
+      }
+    ],
+    "run": {
+      "program": "rsdk-air",
+      "game": "sonic2md",
+      "rom": "Sonic2.md"
+    }
+  },
+  {
+    "slug": "sf2",
+    "title": "Street Fighter II",
+    "year": 1991,
+    "description": {
+      "en": "The World Warrior and Champion Edition, with the logic of their arcade board rewritten in Rust. You bring the ROM sets.",
+      "es": "The World Warrior y Champion Edition, con la lógica de su placa arcade reescrita en Rust. Los sets de ROMs los aportas tú."
+    },
+    "cover": "sf2_cover.jpg",
+    "accent": "#c2410c",
+    "engine": "fightnow",
+    "files": [
+      {
+        "file": "sf2.zip",
+        "accept": [
+          ".zip"
+        ],
+        "label": {
+          "en": "The World Warrior’s ROM set (sf2.zip)",
+          "es": "Set de ROMs de The World Warrior (sf2.zip)"
+        },
+        "optional": false
+      },
+      {
+        "file": "sf2ce.zip",
+        "accept": [
+          ".zip"
+        ],
+        "label": {
+          "en": "Champion Edition’s ROM set (sf2ce.zip)",
+          "es": "Set de ROMs de Champion Edition (sf2ce.zip)"
+        },
+        "optional": true
+      }
+    ],
+    "run": {
+      "program": "fightnow"
+    }
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "$comment": "The native programs that go in the package, from each one's GitHub release (desktop/scripts/package.sh).",
+  "rsdk-air": {
+    "repo": "jgermade/rsdk-air",
+    "version": "0.0.9",
+    "asset": "rsdk-air-linux-x64.tar.gz",
+    "sha256": "e4c0a424fe5e482dbfa534a07ebf7248802ed1513ba1fca31398809c58ca2432"
+  },
+  "fightnow": {
+    "repo": "jgermade/fightnow",
+    "version": "0.1.0",
+    "asset": "fightnow-linux-x86_64.tar.gz",
+    "sha256": "24ac9e8495fcdf5ce24a7968a7220ed00c72bdee54264ae3e497886e05de0b13"
+  }
+}
