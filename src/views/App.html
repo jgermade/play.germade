@@ -1,4 +1,4 @@
-<script :setup="{ rows, l10n, library, shell, refresh, uninstall, onAction, Hero, Notice, RomDrawer, roms, romLibrary }">
+<script :setup="{ rows, l10n, chosen, isInstalled, chooseEngine, enginesOf, shell, refresh, uninstall, onAction, Hero, Notice, RomDrawer, roms, romLibrary }">
   const { i18n, t, tx, setLanguage, otherLanguage } = l10n
   // The top bar's language switch is a stop above the first row for the arrows (UX.md).
   let topFocus = false
@@ -40,8 +40,6 @@
   const initials = (title) => title.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
   const romCount = (game) => roms[game.system]?.games?.length ?? 0
 
-  const isInstalled = (game) => !!library.installed[game.slug]
-
   // Every game and system has its own page. The tile's art is named for the view
   // transition, so it morphs into the page's splash; the URL keeps the focus for the way back.
   const go = (game, url) => {
@@ -50,7 +48,8 @@
     history.replaceState(null, '', `/?focus=${encodeURIComponent(game.slug)}`)
     location.assign(url)
   }
-  const play = (game) => go(game, `/${game.slug}/`)
+  // The engine goes in the address when there are several, so that the page is the one on screen here.
+  const play = (game) => go(game, enginesOf(game).length ? `/${game.slug}/?engine=${chosen(game).engine}` : `/${game.slug}/`)
 
   // A ROM from the drawer: the system's page with the game (and version) in the query.
   const playRom = ({ detail }) => {
@@ -83,14 +82,20 @@
     // (On a phone; on desktop the page is anchored to the focused line instead, see `anchor()`.)
     if (scroll && narrow.matches) setTimeout(() => $self('.tile-details')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 260)
   }
-  // A game's panel's enabled buttons, in order: the main action, then remove data.
+  // A game's panel's enabled buttons, in order: the main action, remove data, then its engines.
   const actionsOf = (game) => {
     if (!game || game.kind === 'emulator') return []
     if (game.status !== 'ready') return []
-    return isInstalled(game) ? ['play', 'uninstall'] : ['install']
+    return [...(isInstalled(chosen(game)) ? ['play', 'uninstall'] : ['install']), ...enginesOf(game).map(({ id }) => `engine:${id}`)]
   }
+  const pickEngine = (game, id) => chooseEngine(game, id).catch((error) => console.warn('[launcher] engine not kept', error))
   const press = (game, index) => {
-    if (actionsOf(game)[index] === 'uninstall') { uninstall(game); actionFocus = 0 }
+    const action = actionsOf(game)[index]
+    if (action === 'uninstall') { uninstall(chosen(game)); actionFocus = 0 }
+    else if (action?.startsWith('engine:')) {
+      pickEngine(game, action.slice('engine:'.length))
+      actionFocus = actionsOf(game).indexOf(action) // the other engine may have more buttons, or fewer
+    }
     else open(game)
   }
   $: detailsGame = details ? rows[details.row]?.games.find((g) => g.slug === details.slug) ?? null : null
@@ -227,15 +232,16 @@
   // back from a page (?focus=), so a plain load stays at the top.
   requestAnimationFrame(() => place(focus.row, focus.col, new URLSearchParams(location.search).has('focus')))
 
+  const hintOf = (action) => (!action ? '' : action.startsWith('engine:') ? t('home.useEngine') : t(`home.${action}`))
   // What Enter does now: the focused button, a ROM in the drawer, or the tile's main action.
   $: hintAccept = !current ? ''
     : topFocus ? t('topbar.language')
-    : actionFocus !== null && detailsGame ? (actionsOf(detailsGame)[actionFocus] ? t(`home.${actionsOf(detailsGame)[actionFocus]}`) : '')
+    : actionFocus !== null && detailsGame ? hintOf(actionsOf(detailsGame)[actionFocus])
     : inDrawer ? t('home.play')
     : current.kind === 'emulator' ? t('home.open')
     : details?.slug !== current.slug ? t('home.details')
     : current.status !== 'ready' ? t('home.soon')
-    : isInstalled(current) ? t('home.play') : t('home.install')
+    : isInstalled(chosen(current)) ? t('home.play') : t('home.install')
 
   // Keep the focused tile in view whenever the focus moves.
   // Desktop: the focused line always sits where the first line sits at the top of the page, so
@@ -308,7 +314,7 @@
             <span :if="game.status !== 'ready'" class="pill is-soon">
               <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" fill="none"/></svg>
             </span>
-            <span :elseif="game.kind === 'game' && isInstalled(game)" class="pill is-ok" title="Instalado">
+            <span :elseif="game.kind === 'game' && isInstalled(chosen(game))" class="pill is-ok" title="Instalado">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l2.9 2.8 6-6.4" fill="none"/></svg>
             </span>
             <span :elseif="game.kind === 'emulator' && romCount(game)" class="pill is-count">{{ romCount(game) }}</span>
@@ -324,8 +330,8 @@
           <RomDrawer :each="g in drawerGames" :key="g.slug" :game="g" :roms :library="romLibrary" :onAction :l10n
                      :active="inDrawer" :edges="true"
                      @play="playRom" @close="leaveDrawer" @leave="leaveDrawer" @next="drawerNext" />
-          <Hero :if="detailsGame.kind !== 'emulator'" :l10n :game="detailsGame" :installed="isInstalled(detailsGame)" :roms :focusAction="actionFocus" @open="open(detailsGame)"
-                @uninstall="uninstall(detailsGame)" />
+          <Hero :if="detailsGame.kind !== 'emulator'" :l10n :game="chosen(detailsGame)" :engines="enginesOf(detailsGame)" :installed="isInstalled(chosen(detailsGame))" :roms :focusAction="actionFocus" @open="open(detailsGame)"
+                @uninstall="uninstall(chosen(detailsGame))" @engine="pickEngine(detailsGame, $event.detail)" />
         </li>
       </ul>
     </div>

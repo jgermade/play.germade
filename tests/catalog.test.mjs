@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { enginesOf, withEngine } from '../src/helpers/game-engines.js';
 import { CATEGORIES, GAMES, rows } from '../src/lib/catalog.js';
 
 const engines = JSON.parse(readFileSync(new URL('../src/lib/engines.json', import.meta.url), 'utf8'));
@@ -20,7 +21,9 @@ test('every game sits in a known category', () => {
 });
 
 test('a playable game has a pinned engine and says what to install', () => {
-  for (const game of GAMES.filter((g) => g.status === 'ready')) {
+  const ready = GAMES.filter((g) => g.status === 'ready');
+  // Each game as each of its engines plays it.
+  for (const game of ready.flatMap((g) => (enginesOf(g).length ? enginesOf(g).map(({ id }) => withEngine(g, id)) : [g]))) {
     const engine = engines[game.engine];
     assert.ok(engine, `${game.slug}: ${game.engine} is not in engines.json`);
     assert.match(engine.version, /^\d+\.\d+\.\d+$/);
@@ -29,6 +32,7 @@ test('a playable game has a pinned engine and says what to install', () => {
       for (const spec of Object.values(game.install)) {
         assert.ok(spec.file && !spec.file.includes('/'), `${game.slug}: bad file ${spec.file}`);
         for (const ext of spec.accept ?? []) assert.match(ext, /^\.[a-z0-9]+$/);
+        if (spec.sha256) assert.match(spec.sha256, /^[0-9a-f]{64}$/, `${game.slug}: ${spec.file}`);
       }
     }
   }

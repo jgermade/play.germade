@@ -15,6 +15,10 @@
 // staged once into OPFS `<engine>/<slug>/<file>` and handed to the engine as a thunk
 // that reads it back, so the engine never downloads or copies it twice.
 //
+// A game may have `engines`, for the player to choose: `engine` is the default one, and what another
+// changes (`description`, `install`, `touch`: the on-screen pad) goes in its item (helpers/game-engines.js).
+// A file with a `sha256` is refused when it is another one.
+//
 // What a player reads (category titles, descriptions, kickers, file labels) is `{ en, es }`,
 // shown through i18n.service.js `tx()`. Game and system names stay as they are called.
 
@@ -35,6 +39,15 @@ export const CATEGORIES = [
 ];
 
 /** @typedef {'ready' | 'soon'} Status */
+
+/** For nativemd-hedge's mod of Sonic's sprites, in either game: the hack by Inferno. */
+const DEFINITIVE = {
+  file: 'definitive.bin',
+  accept: ['.bin', '.md', '.gen'],
+  sha256: 'b79b1e1f5afe10116def2e0f931f9555c04dc578c8cdc3acc703275ce401cc41',
+  label: { en: 'Sonic 1 Definitive’s ROM, for its sprites', es: 'ROM de Sonic 1 Definitive, para sus sprites' },
+  optional: true,
+};
 
 export const GAMES = [
   {
@@ -70,6 +83,28 @@ export const GAMES = [
     install: {
       data: { file: 'Data.rsdk', accept: ['.rsdk'], label: { en: 'Sonic 1’s Data.rsdk', es: 'Data.rsdk de Sonic 1' } },
     },
+    engines: [
+      { id: 'rsdkv4', label: 'RSDKv4' },
+      {
+        id: 'hedge',
+        label: 'nativemd-hedge',
+        description: {
+          en: 'The Mega Drive original as C, without an emulator: widescreen, mods, savestates and a menu of its own, in English. You bring the ROM.',
+          es: 'El original de Mega Drive en C, sin emulador: pantalla ancha, mods, savestates y su propio menú, en inglés. La ROM la aportas tú.',
+        },
+        // Its games have no touch controls: the launcher's Mega Drive pad.
+        touch: 'megadrive',
+        install: {
+          rom: {
+            file: 'sonic1.bin',
+            accept: ['.bin', '.md', '.gen'],
+            sha256: '1b7f6635bd713f37f3c2f44f302b872c2e3c5f56e63637918dad4637146900fd',
+            label: { en: 'Sonic 1’s Mega Drive ROM (revision 01)', es: 'ROM de Mega Drive de Sonic 1 (revisión 01)' },
+          },
+          definitive: DEFINITIVE,
+        },
+      },
+    ],
   },
   {
     slug: 'sonic2',
@@ -88,6 +123,28 @@ export const GAMES = [
     install: {
       data: { file: 'Data.rsdk', accept: ['.rsdk'], label: { en: 'Sonic 2’s Data.rsdk', es: 'Data.rsdk de Sonic 2' } },
     },
+    engines: [
+      { id: 'rsdkv4', label: 'RSDKv4' },
+      {
+        id: 'hedge',
+        label: 'nativemd-hedge',
+        description: {
+          en: 'The Mega Drive original as C, without an emulator: widescreen, two players, mods, savestates and a menu of its own, in English. You bring the ROM.',
+          es: 'El original de Mega Drive en C, sin emulador: pantalla ancha, dos jugadores, mods, savestates y su propio menú, en inglés. La ROM la aportas tú.',
+        },
+        // Its games have no touch controls: the launcher's Mega Drive pad.
+        touch: 'megadrive',
+        install: {
+          rom: {
+            file: 'sonic2.bin',
+            accept: ['.bin', '.md', '.gen'],
+            sha256: '193bc4064ce0daf27ea9e908ed246d87ec576cc294833badebb590b6ad8e8f6b',
+            label: { en: 'Sonic 2’s Mega Drive ROM (revision 01)', es: 'ROM de Mega Drive de Sonic 2 (revisión 01)' },
+          },
+          definitive: DEFINITIVE,
+        },
+      },
+    ],
   },
   {
     slug: 'soniccd',

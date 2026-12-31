@@ -10,6 +10,7 @@ export const MESSAGES = {
   'home.play': { en: 'Play', es: 'Jugar' },
   'home.install': { en: 'Install', es: 'Instalar' },
   'home.uninstall': { en: 'Remove data', es: 'Quitar datos' },
+  'home.useEngine': { en: 'Use this engine', es: 'Usar este motor' },
   'home.soon': { en: 'Coming soon', es: 'Próximamente' },
   'home.open': { en: 'Open', es: 'Abrir' },
   'home.openLibrary': { en: 'Open library', es: 'Abrir biblioteca' },
@@ -26,6 +27,7 @@ export const MESSAGES = {
   'hero.retroModern': { en: 'Modern retro', es: 'Retro moderno' },
   'hero.installed': { en: 'Installed', es: 'Instalado' },
   'hero.engine': { en: 'engine {engine}', es: 'motor {engine}' },
+  'hero.engines': { en: 'Engine', es: 'Motor' },
   'games.one': { en: '{count} game', es: '{count} juego' },
   'games.many': { en: '{count} games', es: '{count} juegos' },
 
@@ -57,6 +59,11 @@ export const MESSAGES = {
   'install.installAndPlay': { en: 'Install and play', es: 'Instalar y jugar' },
   'install.missing': { en: 'Missing {file}', es: 'Falta {file}' },
   'install.expected': { en: '{name}: expected {accept}', es: '{name}: se esperaba {accept}' },
+
+  'install.wrongFile': {
+    en: '{name} is not the file this needs: {file}, unmodified',
+    es: '{name} no es el archivo que hace falta: {file}, sin modificar',
+  },
 
   // ---- route ----
   'route.back': { en: 'Back', es: 'Volver' },

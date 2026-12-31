@@ -17,8 +17,9 @@ import * as genericApp from '../views/generic-app.js';
 
 import { gameBySlug } from '../lib/catalog.js';
 import { playableCore, resolveCores } from '../helpers/cores.js';
+import { enginesOf, withEngine } from '../helpers/game-engines.js';
 import engines from '../lib/engines.json';
-import { library, refresh, install } from '../lib/library.service.js';
+import { chosen, install, isInstalled, refresh } from '../lib/library.service.js';
 import * as romLibrary from '../lib/rom-library.service.js';
 import { input } from '../lib/input.service.js';
 import { readFile, storagePath } from '../lib/storage.js';
@@ -42,8 +43,16 @@ const hasWebGpu = async () => {
   return !!(await Promise.race([navigator.gpu.requestAdapter().catch(() => null), timeout]));
 };
 const needsWebGpu = found?.cores?.some((core) => core.needs?.includes('webgpu'));
-const entry = found?.cores ? { ...found, cores: resolveCores(found.cores, { webgpu: needsWebGpu && (await hasWebGpu()) }) } : found;
 const params = new URLSearchParams(location.search);
+/** A game with several engines: `?engine=…`, for this visit, or the one chosen in the launcher. */
+async function onItsEngine(game) {
+  if (!enginesOf(game).length) return game;
+  const asked = params.get('engine');
+  if (enginesOf(game).some(({ id }) => id === asked)) return withEngine(game, asked);
+  await refresh(game.slug);
+  return chosen(game);
+}
+const entry = found?.cores ? { ...found, cores: resolveCores(found.cores, { webgpu: needsWebGpu && (await hasWebGpu()) }) } : await onItsEngine(found);
 const view = $reactive({ mode: 'loading', status: null, error: null, notice: null, title: null });
 
 const cameFromLauncher = () => {
@@ -71,7 +80,7 @@ const fail = (message) => {
 };
 
 /** Mount the engine's app (or the generic one) with everything resolved. */
-async function launch({ engineId, title, assets, namespace, art = null, init = {}, options = {}, touch = entry.system }) {
+async function launch({ engineId, title, assets, namespace, art = null, init = {}, options = {}, touch = entry.touch ?? entry.system }) {
   const engine = engines[engineId];
   if (!engine) return fail(t('route.noEngine', { engine: engineId }));
   view.title = title;
@@ -90,8 +99,9 @@ async function launch({ engineId, title, assets, namespace, art = null, init = {
   };
   const target = document.querySelector('#app');
   try {
-    // Emulators on a phone or a tablet: the on-screen pad, exposed before the engine starts.
-    if (entry.kind === 'emulator') detachTouchPad = attachTouchPad({ system: touch, target, input });
+    // On a phone or a tablet, emulators and the games that ask for it: the on-screen pad, exposed
+    // before the engine starts.
+    if (entry.kind === 'emulator' || entry.touch) detachTouchPad = attachTouchPad({ system: touch, target, input });
     let app = genericApp;
     if (engine.app) app = await import(/* @vite-ignore */ `${base}${engine.app}`);
     const mountApp = () =>
@@ -113,7 +123,7 @@ async function launch({ engineId, title, assets, namespace, art = null, init = {
 async function startGame() {
   if (entry.status !== 'ready') return fail(t('route.notReady', { title: entry.title }));
   await refresh(slug);
-  if (entry.install && !library.installed[slug]) {
+  if (entry.install && !isInstalled(entry)) {
     view.mode = 'install';
     return;
   }

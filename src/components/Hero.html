@@ -1,4 +1,4 @@
-<script :setup="{ game, installed, roms, focusAction, l10n }">
+<script :setup="{ game, engines, installed, roms, focusAction, l10n }">
   const { t, tx, plural } = l10n
   // What the main button does (an id), shown through t().
   $: action = !game ? ''
@@ -13,8 +13,10 @@
   $: chips = !game ? [] : [
       game.year ? String(game.year) : null,
       game.kind === 'emulator' ? plural(romGames, 'games') : null,
-      t('hero.engine', { engine: game.engine }),
+      t('hero.engine', { engine: game.engineLabel ?? game.engine }),
     ].filter(Boolean)
+  // The engines come after the buttons, for the arrows too.
+  $: firstEngine = installed ? 2 : 1
 </script>
 
 <section class="hero" :if="game" :style="`--accent: ${game.accent ?? '#334155'}`">
@@ -41,6 +43,13 @@
       <button :if="installed && game.kind === 'game'" class="cta is-ghost" :class.is-focused="focusAction === 1" @click="$emit('uninstall')">
         {{ t('home.uninstall') }}
       </button>
+      <!-- A game that several engines can play: which one, remembered. -->
+      <div :if="engines.length" class="hero-engines" role="radiogroup" :aria-label="t('hero.engines')">
+        <button :each="engine, i in engines" :key="engine.id" type="button" role="radio"
+                :aria-checked="engine.id === game.engine ? 'true' : 'false'"
+                :class.is-current="engine.id === game.engine" :class.is-focused="focusAction === firstEngine + i"
+                @click="$emit('engine', engine.id)">{{ engine.label }}</button>
+      </div>
     </div>
   </div>
 </section>

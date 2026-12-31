@@ -19,6 +19,7 @@ import { crcNumber, extensionSystemOf, gamesOf, launcherSystemsOf, versionForMod
 import * as dat from './dat.service.js';
 import { canMuteInput, muteInput } from './input.service.js';
 import { currentLocale } from './i18n.service.js';
+import { readPrefs, writePrefs } from './prefs.service.js';
 import { opfsAvailable, readFile, removeDirectory, requestPersistence, writeFile } from './storage.js';
 
 export { modStatus, playQuery } from '../helpers/library-view.js';
@@ -54,27 +55,7 @@ export function sdk() {
 
 // ── The engine chosen per system and per game ───────────────────────────────────
 
-const PREFS_DIR = 'launcher';
-const PREFS_FILE = 'library-prefs.json';
-let prefsCache = null;
-
-async function readPrefs() {
-  if (prefsCache) return prefsCache;
-  const file = await readFile(PREFS_DIR, PREFS_FILE);
-  try {
-    prefsCache = file ? JSON.parse(await file.text()) : {};
-  } catch {
-    prefsCache = {};
-  }
-  prefsCache.systems ??= {};
-  prefsCache.games ??= {};
-  return prefsCache;
-}
-
-async function writePrefs(prefs) {
-  prefsCache = prefs;
-  await writeFile(PREFS_DIR, PREFS_FILE, new Blob([JSON.stringify(prefs, null, 2)], { type: 'application/json' }));
-}
+// Read and written through prefs.service.js, shared with the engine per catalog game.
 
 // ── The view ────────────────────────────────────────────────────────────────────
 
