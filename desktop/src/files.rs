@@ -146,6 +146,8 @@ pub mod tests {
         fs::write(folder.0.join("other.bin"), "abc").unwrap();
         fs::create_dir(folder.0.join("game.bin")).unwrap();
         assert_eq!(find(&wanted(None), &folder.0), Status::Missing);
+        // For a Mac, both names are the same.
+        fs::remove_dir(folder.0.join("game.bin")).unwrap();
         fs::write(folder.0.join("GAME.BIN"), "abc").unwrap();
         assert_eq!(find(&wanted(None), &folder.0), Status::Ready(folder.0.join("GAME.BIN")));
     }
