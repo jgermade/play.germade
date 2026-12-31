@@ -10,7 +10,7 @@ use std::{
 /// No cartridge is larger. What is larger is not read whole only to know that it is another thing.
 const LARGEST_HASHED: u64 = 16 << 20;
 
-/// `~/.local/share/play.germade`: the player's files in `roms/`, and a folder for each engine.
+/// `~/.local/share/play.germade`, or in `~/Library/Application Support` on a Mac: the player's files in `roms/`, and a folder for each engine.
 #[derive(Debug, Clone)]
 pub struct Folders {
     pub root: PathBuf,
@@ -19,8 +19,9 @@ pub struct Folders {
 impl Folders {
     pub fn of_system() -> io::Result<Self> {
         let absolute = |name| env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
+        let usual = if cfg!(target_os = "macos") { "Library/Application Support" } else { ".local/share" };
         let data = absolute("XDG_DATA_HOME")
-            .or_else(|| absolute("HOME").map(|home| home.join(".local/share")))
+            .or_else(|| absolute("HOME").map(|home| home.join(usual)))
             .ok_or_else(|| io::Error::other("neither HOME nor XDG_DATA_HOME is set"))?;
         Self::at(data.join("play.germade"))
     }

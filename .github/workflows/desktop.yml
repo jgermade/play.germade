@@ -3,7 +3,8 @@ name: Desktop
 # The desktop launcher (desktop/): checks it and leaves its package as an artifact. It publishes nothing.
 on:
   push:
-    branches: [main]
+    # Those of the agents too: it is their only way to try it on a Mac.
+    branches: [main, 'claude/**']
     paths: &paths
       - 'desktop/**'
       - 'src/lib/catalog.js'
@@ -54,4 +55,40 @@ jobs:
         with:
           name: play-germade-linux-x86_64
           path: desktop/dist/*.tar.gz
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+            desktop/.cache
+          key: desktop-macos-${{ hashFiles('desktop/Cargo.lock', 'desktop/rust-toolchain.toml', 'desktop/engines.json') }}
+      - run: command -v cmake || brew install cmake
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: scripts/package.sh
+      - name: Open it, alone and with a game
+        run: scripts/smoke-macos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-macos
+          path: |
+            desktop/dist/smoke/*.png
+            desktop/dist/smoke/*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-germade-macos-arm64
+          path: desktop/dist/*.zip
           if-no-files-found: error

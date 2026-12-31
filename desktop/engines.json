@@ -1,15 +1,29 @@
 {
-  "$comment": "The native programs that go in the package, from each one's GitHub release (desktop/scripts/package.sh).",
+  "$comment": "The native programs that go in the package, for each system, from each one's GitHub release (desktop/scripts/package.sh). fightnow 0.1.0 was released without its macOS build: that of its last candidate is used.",
   "rsdk-air": {
     "repo": "jgermade/rsdk-air",
-    "version": "0.0.9",
-    "asset": "rsdk-air-linux-x64.tar.gz",
-    "sha256": "e4c0a424fe5e482dbfa534a07ebf7248802ed1513ba1fca31398809c58ca2432"
+    "linux-x86_64": {
+      "version": "0.0.9",
+      "asset": "rsdk-air-linux-x64.tar.gz",
+      "sha256": "e4c0a424fe5e482dbfa534a07ebf7248802ed1513ba1fca31398809c58ca2432"
+    },
+    "macos-arm64": {
+      "version": "0.0.9",
+      "asset": "rsdk-air-macos-arm64.tar.gz",
+      "sha256": "ed4874de8b7ba4f07f8c6f087fdafdc845ba8bf2ffcd8a9b68d9ede624605051"
+    }
   },
   "fightnow": {
     "repo": "jgermade/fightnow",
-    "version": "0.1.0",
-    "asset": "fightnow-linux-x86_64.tar.gz",
-    "sha256": "24ac9e8495fcdf5ce24a7968a7220ed00c72bdee54264ae3e497886e05de0b13"
+    "linux-x86_64": {
+      "version": "0.1.0",
+      "asset": "fightnow-linux-x86_64.tar.gz",
+      "sha256": "24ac9e8495fcdf5ce24a7968a7220ed00c72bdee54264ae3e497886e05de0b13"
+    },
+    "macos-arm64": {
+      "version": "0.1.0-rc.21",
+      "asset": "fightnow-macos-arm64.tar.gz",
+      "sha256": "b716d52426df2ec14132590a51c8d100465fcca2c0bb5ba9f64b6115cfe2db28"
+    }
   }
 }

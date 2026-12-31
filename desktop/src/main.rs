@@ -36,12 +36,15 @@ type Failure = Box<dyn std::error::Error>;
 
 const HELP: &str = "play-germade [options]
 
-  --windowed      a window, and not the whole screen
+  --windowed      a window, and not the whole screen: the usual on a Mac
+  --fullscreen    the whole screen: the usual everywhere else
+  --play GAME     open this game at once: sonic2, sf2
   --lang en|es    the language, if it is not to be the system's
   --keep-window   do not hide the launcher while a game is played
   --version
 
-The games' files go in ~/.local/share/play.germade/roms/";
+The games' files go in ~/.local/share/play.germade/roms/, or on a Mac in
+~/Library/Application Support/play.germade/roms/";
 
 /// The window goes when the game's is there, or after this.
 const HIDE_AFTER: Duration = Duration::from_secs(3);
@@ -52,14 +55,26 @@ struct Options {
     windowed: bool,
     keep_window: bool,
     language: Language,
+    /// The game to open at once.
+    play: Option<String>,
 }
 
 fn options() -> Result<Option<Options>, String> {
-    let mut options = Options { windowed: false, keep_window: false, language: Language::of_system() };
+    let mut options = Options {
+        windowed: cfg!(target_os = "macos"),
+        keep_window: false,
+        language: Language::of_system(),
+        play: None,
+    };
     let mut given = env::args().skip(1);
     while let Some(one) = given.next() {
         match one.as_str() {
             "--windowed" => options.windowed = true,
+            "--fullscreen" => options.windowed = false,
+            "--play" => match given.next() {
+                Some(game) => options.play = Some(game),
+                None => return Err("--play needs a game".into()),
+            },
             "--keep-window" => options.keep_window = true,
             "--lang" => match given.next().as_deref() {
                 Some("en") => options.language = Language::English,
@@ -145,6 +160,8 @@ fn play(options: &Options) -> Result<(), Failure> {
         }
     }
     let base = env::current_exe()?.parent().map(PathBuf::from).ok_or("the program has no folder")?;
+    // Inside of an application of macOS, all but the program is in another folder.
+    let base = if base.ends_with("Contents/MacOS") { base.with_file_name("Resources") } else { base };
 
     let sdl = sdl3::init()?;
     let video = sdl.video()?;
@@ -182,6 +199,12 @@ fn play(options: &Options) -> Result<(), Failure> {
     egui.set_fonts(ui::fonts());
     let mut painter = egui_glow::Painter::new(gl, "", None, true)?;
     let mut state = State::new(catalog::games(), folders.roms(), options.language);
+    let mut at_once = false;
+    if let Some(slug) = &options.play {
+        let game = state.games.iter().position(|game| game.slug == *slug);
+        state.focus = game.ok_or_else(|| format!("there is no game \"{slug}\""))?;
+        at_once = true;
+    }
     let mut art = Vec::new();
     for game in &state.games {
         let (one, problem) = Art::load(&egui, &base.join("covers").join(&game.cover), game.accent());
@@ -326,6 +349,9 @@ fn play(options: &Options) -> Result<(), Failure> {
             actions.clear();
             input.clear();
         }
+        if std::mem::take(&mut at_once) {
+            actions.push(Action::Accept);
+        }
         let mut requests: Vec<Request> = actions.into_iter().filter_map(|action| state.act(action)).collect();
 
         // The picture.
@@ -369,7 +395,8 @@ fn play(options: &Options) -> Result<(), Failure> {
         match requests.into_iter().next() {
             Some(Request::Quit) => quitting = true,
             Some(Request::Play { game, rom }) => {
-                let whole = (!options.windowed).then_some(size);
+                // In the units of the windows, as the games' programs ask for it.
+                let whole = (!options.windowed).then(|| window.size());
                 let one = &state.games[game];
                 let log = folders.logs().join(format!("{}.log", one.slug));
                 let programs = base.join("engines");

@@ -12,7 +12,9 @@ test('each desktop game has its cover, a required file and a pinned program', ()
   for (const game of JSON.parse(exported())) {
     assert.ok(existsSync(new URL(`../public/assets/covers/${game.cover}`, import.meta.url)), game.cover);
     assert.ok(game.files.some((file) => !file.optional), game.slug);
-    assert.match(engines[game.run.program].sha256, /^[0-9a-f]{64}$/);
+    for (const system of ['linux-x86_64', 'macos-arm64']) {
+      assert.match(engines[game.run.program][system].sha256, /^[0-9a-f]{64}$/);
+    }
   }
 });
 

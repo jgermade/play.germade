@@ -41,7 +41,8 @@ pub fn command(
             // SDL gives it `$XDG_DATA_HOME/fightnow/fightnow`: with that its settings are ours, not those of the
             // fightnow that the player may have.
             let settings = home.join("fightnow/fightnow/settings.txt");
-            if screen.is_some() && !settings.exists() {
+            // On a Mac it does not look there, and has the player's own.
+            if screen.is_some() && !cfg!(target_os = "macos") && !settings.exists() {
                 fs::create_dir_all(home.join("fightnow/fightnow"))?;
                 fs::write(&settings, "fullscreen=1\n")?;
             }
@@ -231,6 +232,7 @@ mod tests {
         assert_eq!(fs::read_to_string(place.join("Sonic2.md")).unwrap(), "mine");
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn fightnow_starts_in_full_screen_only_the_first_time() {
         let folder = Temporary::new();
