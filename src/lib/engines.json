@@ -103,5 +103,13 @@
     "path": "hedge",
     "entry": "hedge.sdk.js",
     "app": "app/app.js"
+  },
+  "fightnow": {
+    "repo": "jgermade/fightnow",
+    "version": "0.1.0",
+    "asset": "fightnow.tar.gz",
+    "path": "fightnow",
+    "entry": "fightnow.sdk.js",
+    "app": "app/app.js"
   }
 }

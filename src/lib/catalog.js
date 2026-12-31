@@ -282,9 +282,13 @@ export const GAMES = [
       es: 'The World Warrior y Champion Edition, con la lógica de su placa arcade reescrita en Rust. Los sets de ROMs los aportas tú.',
     },
     engine: 'fightnow',
-    status: 'soon',
+    status: 'ready',
     cover: '/assets/covers/sf2_cover.jpg',
     accent: '#c2410c',
+    install: {
+      sf2: { file: 'sf2.zip', accept: ['.zip'], label: { en: 'The World Warrior’s ROM set (sf2.zip)', es: 'Set de ROMs de The World Warrior (sf2.zip)' } },
+      sf2ce: { file: 'sf2ce.zip', accept: ['.zip'], label: { en: 'Champion Edition’s ROM set (sf2ce.zip)', es: 'Set de ROMs de Champion Edition (sf2ce.zip)' }, optional: true },
+    },
   },
   {
     slug: 'ssf2',
@@ -297,9 +301,13 @@ export const GAMES = [
       es: 'Dieciséis luchadores, en la placa CPS-2. El set de ROMs lo aportas tú.',
     },
     engine: 'fightnow',
-    status: 'soon',
+    status: 'ready',
     cover: '/assets/covers/ssf2_cover.jpg',
     accent: '#0e7490',
+    install: {
+      ssf2: { file: 'ssf2.zip', accept: ['.zip'], label: { en: 'Super Street Fighter II’s ROM set (ssf2.zip)', es: 'Set de ROMs de Super Street Fighter II (ssf2.zip)' } },
+      key: { file: 'ssf2.key', accept: ['.key'], label: { en: 'Its key, if it is not inside the set (ssf2.key)', es: 'Su clave, si no va dentro del set (ssf2.key)' }, optional: true },
+    },
   },
   {
     slug: 'sfa3',
@@ -312,9 +320,13 @@ export const GAMES = [
       es: 'Tres estilos para cada luchador, con los modos arcade, versus y supervivencia. El set de ROMs lo aportas tú.',
     },
     engine: 'fightnow',
-    status: 'soon',
+    status: 'ready',
     cover: '/assets/covers/sfa3_cover.jpg',
     accent: '#7e22ce',
+    install: {
+      sfa3: { file: 'sfa3.zip', accept: ['.zip'], label: { en: 'Street Fighter Alpha 3’s ROM set (sfa3.zip)', es: 'Set de ROMs de Street Fighter Alpha 3 (sfa3.zip)' } },
+      key: { file: 'sfa3.key', accept: ['.key'], label: { en: 'Its key, if it is not inside the set (sfa3.key)', es: 'Su clave, si no va dentro del set (sfa3.key)' }, optional: true },
+    },
   },
   {
     slug: 'neogeo',
