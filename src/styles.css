@@ -466,7 +466,10 @@ kbd {
 .dialog-actions .primary { background: #fff; color: #0a0b10; border: 0; }
 .dialog-actions .primary:disabled { background: rgb(255 255 255 / 0.12); color: var(--muted); }
 .dialog-actions .ghost { background: transparent; color: var(--soft); border: 1px solid var(--line-strong); }
-.error { color: #fca5a5; }
+.dialog-actions.is-wrapping { flex-wrap: wrap; }
+.dialog-actions button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.dialog-actions button:disabled { opacity: 0.55; }
+.error, .dialog p.error { color: #fca5a5; }
 
 .toast {
   position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 20;
@@ -526,6 +529,17 @@ kbd {
   color: var(--soft); font: inherit; font-weight: 700; font-size: 0.78rem; letter-spacing: 0.04em; cursor: pointer;
   border: 1px solid var(--line-strong); background: rgb(255 255 255 / 0.04);
 }
+/* Google Drive: an outline while it is not connected, filled when it is. */
+.topbar-drive {
+  display: inline-grid; place-items: center; width: 40px; height: 34px; margin-left: 10px; padding: 0; border-radius: 999px;
+  color: var(--soft); cursor: pointer; border: 1px solid var(--line-strong); background: rgb(255 255 255 / 0.04);
+}
+.topbar-drive svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.topbar-drive.is-on { color: var(--ok); }
+.topbar-drive.is-on svg { fill: currentColor; }
+.topbar-drive:hover, .topbar-drive.is-focused { border-color: #fff; }
+.topbar-drive:not(.is-on):is(:hover, .is-focused) { color: var(--text); }
+.topbar-drive.is-focused { box-shadow: 0 0 0 3px #fff; }
 .topbar-lang span { opacity: 0.55; }
 .topbar-lang span.is-current { opacity: 1; color: var(--text); }
 .topbar-lang:hover, .topbar-lang.is-focused { color: var(--text); border-color: #fff; }
@@ -534,5 +548,6 @@ kbd {
 @media (max-width: 480px) {
   .topbar-link { padding: 0 10px; }
   .topbar-link-text { display: none; }
-  .topbar-lang { margin-left: 8px; padding: 0 10px; }
+  .topbar-lang, .topbar-drive { margin-left: 8px; }
+  .topbar-lang { padding: 0 10px; }
 }

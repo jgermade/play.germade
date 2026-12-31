@@ -1,7 +1,8 @@
-<script :setup="{ rows, l10n, chosen, isInstalled, chooseEngine, enginesOf, shell, refresh, uninstall, onAction, Hero, Notice, RomDrawer, roms, romLibrary }">
+<script :setup="{ rows, l10n, chosen, isInstalled, chooseEngine, enginesOf, shell, refresh, uninstall, onAction, Hero, DriveDialog, driveService, drive, backFromDrive, Notice, RomDrawer, roms, romLibrary }">
   const { i18n, t, tx, setLanguage, otherLanguage } = l10n
-  // The top bar's language switch is a stop above the first row for the arrows (UX.md).
-  let topFocus = false
+  // The top bar's buttons are stops above the first row for the arrows (UX.md).
+  const topStops = drive.enabled ? ['drive', 'language'] : ['language']
+  let topFocus = null
   const switchLanguage = () => setLanguage(otherLanguage())
   // Focus restored when coming back from a route (?focus=<slug>), else the first tile.
   const focusOf = (slug) => {
@@ -12,7 +13,19 @@
     return { row: 0, col: 0 }
   }
   let focus = focusOf(new URLSearchParams(location.search).get('focus'))
-  let dialog = null        // { type: 'notice', game }
+  let dialog = backFromDrive ? { type: 'drive' } : null        // { type: 'notice', game } | { type: 'drive' }
+  const openDrive = () => { dialog = { type: 'drive' }; driveService.check() }
+  // The arrows and accept work a dialog's buttons: the pad has no Tab.
+  const dialogAction = (action) => {
+    if (action === 'back') { dialog = null; return }
+    const buttons = $$self('.dialog button:not(:disabled)')
+    const at = buttons.indexOf(document.activeElement)
+    if (action === 'accept') buttons[at]?.click()
+    else if (action === 'left' || action === 'right') {
+      const next = at < 0 ? buttons.length - 1 : at + (action === 'left' ? -1 : 1)
+      buttons[Math.min(buttons.length - 1, Math.max(0, next))]?.focus()
+    }
+  }
   // The panel under a tile's grid line: a game's details ('info'), or a console's ROM
   // drawer ('drawer'). `after` is the last tile of that line; the panel goes right after it.
   // A game's panel holds its details; a console's, its ROM drawer.
@@ -168,7 +181,7 @@
 
   onAction((action) => {
     if (dialog) {
-      if (action === 'back') dialog = null
+      dialogAction(action)
       return
     }
     // Inside a console's drawer the keys are its own; it says when to leave or close.
@@ -184,15 +197,17 @@
       else if (action === 'accept') press(detailsGame, actionFocus)
       return
     }
-    // The language switch, above the first row: accept toggles it, ↓ goes back to the tiles.
+    // The top bar, above the first row: accept presses the button, ↓ goes back to the tiles.
     if (topFocus) {
-      if (action === 'accept') switchLanguage()
-      else if (action === 'down' || action === 'back') topFocus = false
+      if (action === 'accept') { if (topFocus === 'drive') openDrive(); else switchLanguage() }
+      else if (action === 'left') topFocus = topStops[Math.max(0, topStops.indexOf(topFocus) - 1)]
+      else if (action === 'right') topFocus = topStops[Math.min(topStops.length - 1, topStops.indexOf(topFocus) + 1)]
+      else if (action === 'down' || action === 'back') topFocus = null
       return
     }
     // ↓ from a tile with its panel open: into the panel (buttons or drawer), if there is anything.
     if (action === 'down' && details?.slug === current?.slug && enterPanel()) return
-    if (action === 'up') { if (!move(-1, 0) && focus.row === 0) topFocus = true }
+    if (action === 'up') { if (!move(-1, 0) && focus.row === 0) topFocus = 'language' }
     else if (action === 'down') move(1, 0)
     else if (action === 'left') move(0, -1)
     else if (action === 'right') move(0, 1)
@@ -235,6 +250,7 @@
   const hintOf = (action) => (!action ? '' : action.startsWith('engine:') ? t('home.useEngine') : t(`home.${action}`))
   // What Enter does now: the focused button, a ROM in the drawer, or the tile's main action.
   $: hintAccept = !current ? ''
+    : topFocus === 'drive' ? 'Google Drive'
     : topFocus ? t('topbar.language')
     : actionFocus !== null && detailsGame ? hintOf(actionsOf(detailsGame)[actionFocus])
     : inDrawer ? t('home.play')
@@ -279,9 +295,13 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.6"/><rect x="11" y="3" width="6" height="6" rx="1.6"/><rect x="3" y="11" width="6" height="6" rx="1.6"/><rect x="11" y="11" width="6" height="6" rx="1.6"/></svg>
       <span class="topbar-link-text">{{ t('topbar.library') }}</span>
     </a>
+    <button :if="drive.enabled" type="button" class="topbar-drive" :class.is-on="drive.connected" :class.is-focused="topFocus === 'drive'"
+            aria-label="Google Drive" title="Google Drive" @click="openDrive()" @mouseleave="topFocus = null">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.8 15.5a3.6 3.6 0 0 1-.4-7.2 4.8 4.8 0 0 1 9.2 1 3.1 3.1 0 0 1-.2 6.2z"/></svg>
+    </button>
     <!-- The language: ES · EN, the one on screen marked. A tap, a click or accept switches. -->
-    <button type="button" class="topbar-lang" :class.is-focused="topFocus" :aria-label="t('topbar.language')"
-            @click="switchLanguage()" @mouseleave="topFocus = false">
+    <button type="button" class="topbar-lang" :class.is-focused="topFocus === 'language'" :aria-label="t('topbar.language')"
+            @click="switchLanguage()" @mouseleave="topFocus = null">
       <span :class.is-current="i18n.locale === 'es'" lang="es">ES</span>
       <span aria-hidden="true">·</span>
       <span :class.is-current="i18n.locale === 'en'" lang="en">EN</span>
@@ -346,6 +366,8 @@
 
   <div :if="dialog" class="dialog-backdrop" @click.self="dialog = null">
     <Notice :if="dialog.type === 'notice'" :l10n :game="dialog.game" @close="dialog = null" />
+    <DriveDialog :if="dialog.type === 'drive'" :l10n :drive @close="dialog = null" @connect="driveService.connect()"
+                 @disconnect="driveService.disconnect($event.detail)" />
   </div>
 
   <div :if="shell.update" class="toast">

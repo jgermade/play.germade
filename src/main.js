@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { $reactive } from 'jq79';
 
 import App from './views/App.html';
+import DriveDialog from './components/DriveDialog.html';
 import Hero from './components/Hero.html';
 import Notice from './components/Notice.html';
 import RomDrawer from './views/RomDrawer.html';
@@ -11,6 +12,7 @@ import RomDrawer from './views/RomDrawer.html';
 import { enginesOf } from './helpers/game-engines.js';
 import { rows } from './lib/catalog.js';
 import { chooseEngine, chosen, isInstalled, refresh, uninstall } from './lib/library.service.js';
+import { driveService } from './lib/drive.service.js';
 import { onAction } from './lib/input.service.js';
 import * as romLibrary from './lib/rom-library.service.js';
 import { guardFileDrops } from './lib/drop-guard.js';
@@ -41,6 +43,14 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 // The language helpers, one object for the views and the components they pass it to.
 const l10n = { i18n, t, tx, plural, setLanguage, otherLanguage };
 
+// Back from Google (`?drive=…`): said once, so it does not stay in the address.
+const address = new URL(location.href);
+const backFromDrive = driveService.arrive(address.searchParams.get('drive'));
+if (address.searchParams.has('drive')) {
+  address.searchParams.delete('drive');
+  history.replaceState(history.state, '', address);
+}
+
 App.mount('#app', {
   rows: rows(),
   l10n,
@@ -53,6 +63,10 @@ App.mount('#app', {
   uninstall,
   onAction,
   Hero,
+  DriveDialog,
+  driveService,
+  drive: driveService.drive,
+  backFromDrive,
   Notice,
   RomDrawer,
   roms: romLibrary.roms,

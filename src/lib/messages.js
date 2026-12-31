@@ -42,6 +42,29 @@ export const MESSAGES = {
   },
   'notice.close': { en: 'Got it', es: 'Entendido' },
 
+  // ---- Google Drive ----
+  'drive.lead': {
+    en: 'Connect your Google Drive to keep your games and saves there, and use them on your other devices.',
+    es: 'Conecta tu Google Drive para guardar ahí tus juegos y partidas, y usarlos en tus otros dispositivos.',
+  },
+  'drive.scope': {
+    en: 'play.germade only sees the files it creates, not the rest of your Drive.',
+    es: 'play.germade solo ve los archivos que crea, no el resto de tu Drive.',
+  },
+  'drive.on': { en: 'This device is connected.', es: 'Este dispositivo está conectado.' },
+  'drive.connect': { en: 'Connect', es: 'Conectar' },
+  'drive.notNow': { en: 'Not now', es: 'Ahora no' },
+  'drive.done': { en: 'Done', es: 'Listo' },
+  'drive.disconnect': { en: 'Disconnect this device', es: 'Desconectar este dispositivo' },
+  'drive.disconnectAll': { en: 'Disconnect all', es: 'Desconectar todos' },
+  'drive.denied': { en: 'The permission was not given, so nothing was connected.', es: 'No se dio el permiso, así que no se ha conectado nada.' },
+  'drive.failed': { en: 'Google Drive could not be connected. Try again.', es: 'No se pudo conectar con Google Drive. Inténtalo otra vez.' },
+  'drive.expired': { en: 'The connection has ended. Connect again.', es: 'La conexión ha terminado. Vuelve a conectar.' },
+  'drive.unavailable': {
+    en: 'The connection could not be checked or changed now. You can keep playing; try again later.',
+    es: 'Ahora no se puede comprobar ni cambiar la conexión. Puedes seguir jugando; inténtalo más tarde.',
+  },
+
   // ---- install dialog ----
   'install.title': { en: 'Install {title}', es: 'Instalar {title}' },
   'install.lead': {

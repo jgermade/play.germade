@@ -1,0 +1,20 @@
+<script :setup="{ drive, l10n }">
+  const { t } = l10n
+  $: lead = drive.connected ? 'drive.on' : 'drive.lead'
+  await $mounted()
+  $self('.primary')?.focus()
+</script>
+
+<div class="dialog" role="dialog" aria-labelledby="drive-title">
+  <h2 id="drive-title">Google Drive</h2>
+  <p>{{ t(lead) }}</p>
+  <p :if="!drive.connected">{{ t('drive.scope') }}</p>
+  <p :if="drive.problem" class="error" role="alert">{{ t(`drive.${drive.problem}`) }}</p>
+  <div class="dialog-actions is-wrapping">
+    <button :if="drive.connected" type="button" class="ghost" :disabled="drive.busy" @click="$emit('disconnect', { everywhere: true })">{{ t('drive.disconnectAll') }}</button>
+    <button :if="drive.connected" type="button" class="ghost" :disabled="drive.busy" @click="$emit('disconnect', { everywhere: false })">{{ t('drive.disconnect') }}</button>
+    <button :if="!drive.connected" type="button" class="ghost" @click="$emit('close')">{{ t('drive.notNow') }}</button>
+    <button :if="drive.connected" type="button" class="primary" @click="$emit('close')">{{ t('drive.done') }}</button>
+    <button :if="!drive.connected" type="button" class="primary" @click="$emit('connect')">{{ t('drive.connect') }}</button>
+  </div>
+</div>

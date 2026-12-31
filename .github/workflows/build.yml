@@ -49,7 +49,10 @@ jobs:
 
       # Engines come from their pinned GitHub Releases (src/data/engines.json),
       # ROM Manager's datasets from their pinned commit (src/data/datasets.json).
+      # AUTH_URL: the token server (auth/). Without it the launcher has no Google Drive button.
       - name: Build
+        env:
+          VITE_AUTH_URL: ${{ vars.AUTH_URL }}
         run: npm run build
 
       - name: Check the site is laid out the way the pages load it
