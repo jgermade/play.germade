@@ -3,14 +3,14 @@
   "rsdk-air": {
     "repo": "jgermade/rsdk-air",
     "linux-x86_64": {
-      "version": "0.0.11",
+      "version": "0.0.12",
       "asset": "rsdk-air-linux-x64.tar.gz",
-      "sha256": "dc3c26b0c9ba931d9de932026195acafbe9425d2142e0c126efa7557b2d45320"
+      "sha256": "8375527c10c701c74d4b898c5f6910a41d9d73098b1faa40de9a31aa6f263853"
     },
     "macos-arm64": {
-      "version": "0.0.11",
+      "version": "0.0.12",
       "asset": "rsdk-air-macos-arm64.tar.gz",
-      "sha256": "6950889cdb6363f6925689f492c745b093297f2f9e08fecf3a6c2d1f470025de"
+      "sha256": "4632c87f572952358340c284ab8e1c7a74f2edcd7bbdc67335b857e3bb8845e2"
     }
   },
   "fightnow": {
