@@ -211,6 +211,48 @@
     ]
   },
   {
+    "slug": "sonic3air",
+    "title": "Sonic 3 A.I.R.",
+    "year": 1994,
+    "cover": "sonic3air_cover.jpg",
+    "accent": "#2563eb",
+    "versions": [
+      {
+        "id": "air",
+        "label": "",
+        "description": {
+          "en": "Sonic 3 & Knuckles in Angel Island Revisited, Eukaryot’s remaster: widescreen, every character and its mods. You bring the Sonic 3 & Knuckles ROM.",
+          "es": "Sonic 3 & Knuckles en Angel Island Revisited, el remaster de Eukaryot: pantalla ancha, todos los personajes y sus mods. La ROM de Sonic 3 & Knuckles la aportas tú."
+        },
+        "engine": "sonic3air",
+        "files": [
+          {
+            "file": "Sonic_Knuckles_wSonic3.bin",
+            "accept": [
+              ".bin",
+              ".md",
+              ".gen"
+            ],
+            "label": {
+              "en": "Sonic & Knuckles + Sonic 3 ROM",
+              "es": "ROM de Sonic & Knuckles + Sonic 3"
+            },
+            "optional": false,
+            "pack": "sonic3k"
+          }
+        ],
+        "run": {
+          "program": "rsdk-air",
+          "game": "s3air",
+          "files": {
+            "Sonic_Knuckles_wSonic3.bin": "Sonic3K.md"
+          },
+          "package": true
+        }
+      }
+    ]
+  },
+  {
     "slug": "sonicmania",
     "title": "Sonic Mania",
     "year": 2017,

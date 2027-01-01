@@ -671,6 +671,7 @@ dependencies = [
  "egui_glow",
  "glow",
  "image",
+ "libc",
  "md-5",
  "sdl3",
  "serde",

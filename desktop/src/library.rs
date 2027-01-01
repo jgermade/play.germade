@@ -52,6 +52,9 @@ impl Has {
     }
 
     pub fn of_data(data: &[u8]) -> Self {
+        if pack::is_sonic_3k(data) {
+            return Self::Pack(Pack::Sonic3K);
+        }
         let sha256 = Sha256::digest(data).iter().map(|byte| format!("{byte:02x}")).collect();
         Self::Data { sha256, crc32: format!("{:08x}", crc32(data)) }
     }

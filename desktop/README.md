@@ -1,13 +1,14 @@
 # play.germade for the desktop
 
 A native launcher (Rust, SDL3, egui) for Linux and Macs with Apple silicon, worked by a pad: made for Steam's game mode (gamescope). It opens
-each game's own program, waits for it and comes back. No browser. It is an early proof, with seven games:
+each game's own program, waits for it and comes back. No browser. It is an early proof, with eight games:
 
 | Game | Files | Program |
 |---|---|---|
 | Sonic the Hedgehog | *Mega Drive*: its ROM, revision 01. *RSDK*: the `Data.rsdk` of the 2013 version | [rsdk-air](https://github.com/jgermade/rsdk-air) |
 | Sonic the Hedgehog 2 | *Mega Drive*: its ROM, revision 01. *RSDK*: the `Data.rsdk` of the 2013 version | rsdk-air |
 | Sonic CD, Sonic Mania | The `Data.rsdk` of each one | rsdk-air |
+| Sonic 3 A.I.R. | The ROM of *Sonic & Knuckles + Sonic 3* (4 MB) | [Its official one](https://github.com/Eukaryot/sonic3air), downloaded apart, with rsdk-air |
 | Street Fighter II | *The World Warrior*: MAME's `sf2.zip` (World 910522). *Champion Edition*: `sf2ce.zip` | [fightnow](https://github.com/jgermade/fightnow) |
 | Super Street Fighter II, Street Fighter Alpha 3 | `ssf2.zip`, `sfa3.zip`, and their keys if they are not inside | fightnow |
 
@@ -23,6 +24,10 @@ The ROM of *Sonic 1 Definitive* is optional, and gives its sprites to the two ga
 A file is known by what it has, whatever its name: a cartridge by its SHA-256, also alone in a `.zip`; an arcade set by the CRC-32 of the
 files in its `.zip`; a `Data.rsdk` by the game that it has inside. It is copied to `~/.local/share/play.germade/roms/`, and what is there already is not
 overwritten. The files can also be copied there by hand, with any name.
+
+*Sonic 3 A.I.R.* is played with its official program, which is not in the package. *Install games* downloads it from its GitHub release when you ask for it
+(some 20 MB), checks its SHA-256, and can uninstall it. Its soundtrack can be changed for the remastered one in the game's own options. It keeps its own copy of the
+ROM next to its saved games, and that one stays when it is uninstalled.
 
 A game with two versions keeps the last one that was chosen: Y on the pad, Tab, or a click.
 
@@ -42,8 +47,8 @@ If something goes wrong, `~/.local/share/play.germade/logs/` says what happened:
    mark of the download away, with the path of the folder: `xattr -dr com.apple.quarantine play-germade-*-macos-arm64`
 2. Open `play.germade` and install your games. The files go to `~/Library/Application Support/play.germade/roms/`.
 
-It opens in a window; F11 is the whole screen. There, `logs/` is next to `roms/`, and fightnow's games share their settings with
-the fightnow that you may have.
+It opens in a window; F11 is the whole screen. There, `logs/` is next to `roms/`, and fightnow's games and Sonic 3 A.I.R. share their settings
+and saved games with those that you may have.
 
 ## Development
 

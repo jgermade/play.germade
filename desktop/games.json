@@ -1,5 +1,5 @@
 {
-  "$comment": "The games of the desktop launcher, in its order, each with its versions: an engine of its entry in src/lib/catalog.js, whose files it takes, and how its native program is started (for rsdk-air, `files` has the names it wants). `files` adds to those of the catalog how each is known: `sets`, the CRC-32 of every file of an arcade set, in any of its ways (those of fightnow, in crates/core/src/rom.rs; a key can also be apart); `keys`, the CRC-32 of a key; `pack`, whose data it is (desktop/src/pack.rs). null takes a file away. After a change: npm run desktop:catalog",
+  "$comment": "The games of the desktop launcher, in its order, each with its versions: an engine of its entry in src/lib/catalog.js, whose files it takes, and how its native program is started (for rsdk-air, `files` has the names it wants, and `package` says that it downloads the official program of the game). `files` adds to those of the catalog how each is known: `sets`, the CRC-32 of every file of an arcade set, in any of its ways (those of fightnow, in crates/core/src/rom.rs; a key can also be apart); `keys`, the CRC-32 of a key; `pack`, whose data it is (desktop/src/pack.rs). null takes a file away. After a change: npm run desktop:catalog",
   "games": [
     {
       "slug": "sonic1",
@@ -92,6 +92,35 @@
               "file": "SonicCD.rsdk",
               "pack": "soniccd"
             }
+          }
+        }
+      ]
+    },
+    {
+      "slug": "sonic3air",
+      "versions": [
+        {
+          "id": "air",
+          "label": "",
+          "engine": "sonic3air",
+          "run": {
+            "program": "rsdk-air",
+            "game": "s3air",
+            "files": {
+              "Sonic_Knuckles_wSonic3.bin": "Sonic3K.md"
+            },
+            "package": true
+          },
+          "files": {
+            "Sonic_Knuckles_wSonic3.bin": {
+              "accept": [
+                ".bin",
+                ".md",
+                ".gen"
+              ],
+              "pack": "sonic3k"
+            },
+            "audioremaster.bin": null
           }
         }
       ]

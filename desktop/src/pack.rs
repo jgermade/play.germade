@@ -14,6 +14,8 @@ pub enum Pack {
     Sonic2,
     SonicCd,
     Mania,
+    /// Not a pack, but the cartridge of Sonic & Knuckles with that of Sonic 3 on it.
+    Sonic3K,
     /// It is of Sonic 1 or 2, and it does not say which.
     #[serde(skip)]
     Either,
@@ -22,6 +24,34 @@ pub enum Pack {
 /// More files than any of them has, so as not to read without end what is not a pack.
 const MOST_FILES: u16 = 0x1400;
 const CONFIG: &str = "data/game/gameconfig.bin";
+
+/// Whether it is the only cartridge that Sonic 3 A.I.R. takes: it checks it so, after putting right a byte that is not the same in all the copies.
+pub fn is_sonic_3k(data: &[u8]) -> bool {
+    const SIZE: usize = 0x40_0000;
+    const PUT_RIGHT: usize = 0x20_01f0;
+    data.len() == SIZE && {
+        let blocks = data.as_chunks().0.iter().enumerate().map(|(i, block)| {
+            let mut block: [u8; 8] = *block;
+            if i == PUT_RIGHT / 8 {
+                block[0] = 0x4a;
+            }
+            u64::from_le_bytes(block)
+        });
+        murmur(SIZE, blocks) == 0x3449_83ff_cfef_f8cb
+    }
+}
+
+const PRIME: u64 = 0xc6a4_a793_5bd1_e995;
+
+/// MurmurHash64A, without a seed, of a size that is a multiple of eight.
+fn murmur(size: usize, blocks: impl Iterator<Item = u64>) -> u64 {
+    let mix = |block: u64| (block ^ block >> 47).wrapping_mul(PRIME);
+    let all = blocks.fold((size as u64).wrapping_mul(PRIME), |all, block| {
+        (all ^ mix(block.wrapping_mul(PRIME))).wrapping_mul(PRIME)
+    });
+    let all = mix(all);
+    all ^ all >> 47
+}
 
 /// `None` if it is not a pack of these games.
 pub fn of(path: &Path) -> io::Result<Option<Pack>> {
@@ -145,6 +175,38 @@ pub mod tests {
         let mut pack = vec![0, 1, 0, 0, 1, 0, name.len() as u8];
         pack.extend(name.map(|byte| byte ^ (0xff - name.len() as u8)));
         pack
+    }
+
+    /// Not the cartridge, but something that its checksum does not tell from it: the last block is made for that.
+    pub fn sonic_3k() -> Vec<u8> {
+        let inverse = (0..6).fold(1_u64, |x, _| x.wrapping_mul(2_u64.wrapping_sub(PRIME.wrapping_mul(x))));
+        // `x ^ x >> 47` undoes itself.
+        let back = |x: u64| x ^ x >> 47;
+        let size = 0x40_0000_usize;
+        let mut data = vec![0; size];
+        data[0x20_01f0] = 0x4a;
+        let before =
+            data.as_chunks::<8>().0[..size / 8 - 1].iter().fold((size as u64).wrapping_mul(PRIME), |all, block| {
+                let block = u64::from_le_bytes(*block).wrapping_mul(PRIME);
+                (all ^ back(block).wrapping_mul(PRIME)).wrapping_mul(PRIME)
+            });
+        let all = back(back(0x3449_83ff_cfef_f8cb).wrapping_mul(inverse));
+        let block = back((all.wrapping_mul(inverse) ^ before).wrapping_mul(inverse)).wrapping_mul(inverse);
+        data[size - 8..].copy_from_slice(&block.to_le_bytes());
+        data
+    }
+
+    #[test]
+    fn the_cartridge_of_sonic_3_air_is_known_by_its_checksum() {
+        let mut data = sonic_3k();
+        assert!(is_sonic_3k(&data));
+        data[0x20_01f0] = 0x45;
+        assert!(is_sonic_3k(&data));
+        data[0x20_01f1] = 1;
+        assert!(!is_sonic_3k(&data));
+        assert!(!is_sonic_3k(&data[8..]));
+        // The reference implementation's.
+        assert_eq!(murmur(8, [u64::from_le_bytes(*b"12345678")].into_iter()), 0x758f_67d1_62b2_d202);
     }
 
     #[test]

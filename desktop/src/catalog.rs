@@ -73,8 +73,21 @@ pub enum Run {
     RsdkAir {
         game: String,
         files: BTreeMap<String, String>,
+        /// It plays it with the official program of the game, that is downloaded apart.
+        #[serde(default)]
+        package: bool,
     },
     Fightnow,
+}
+
+impl Run {
+    /// rsdk-air's name of the game whose program is downloaded apart, if it is.
+    pub fn package(&self) -> Option<&str> {
+        match self {
+            Self::RsdkAir { game, package: true, .. } => Some(game),
+            _ => None,
+        }
+    }
 }
 
 /// A way to play a game: with that engine, and those files.

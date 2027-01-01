@@ -33,4 +33,16 @@ sleep 5
 screencapture -x dist/smoke/install.png || true
 kill "$launcher"; wait "$launcher"
 says 'the end'
+
+# The program of Sonic 3 A.I.R., downloaded as the launcher does, and seen there.
+air=$(dirname "$app")/../Resources/engines/rsdk-air/rsdk-air
+data=$XDG_DATA_HOME/play.germade/sonic3air/sonic3air
+if "$air" --package s3air --data-root "$data"; then
+  "$air" --install s3air --data-root "$data" | uniq | tail -n 5
+  test -x "$("$air" --package s3air --data-root "$data" | sed -n 's/^program //p')"
+  "$app" --play sonic3air & launcher=$!
+  sleep 5
+  screencapture -x dist/smoke/sonic3air.png || true
+  kill "$launcher"; wait "$launcher"
+fi
 cat dist/smoke/launcher.log "$log"

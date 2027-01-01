@@ -6,6 +6,7 @@ use crate::{
     catalog::Language,
     input::Action,
     library::Status,
+    package::Progress,
     state::{Button, Dialog, Installed, Screen, State, short},
 };
 use egui::{
@@ -167,6 +168,10 @@ pub fn draw(ui: &mut Ui, state: &State, art: &[Art]) -> Option<Click> {
     } else if state.keeping > 0 {
         let word = state.language.pick("Looking at the files…", "Mirando los archivos…");
         painter.text(pos2(screen.right() - GUTTER, 52.0), Align2::RIGHT_CENTER, word, medium(16.0), SOFT);
+    } else if state.installing.is_some() && state.screen == Screen::Home {
+        let (_, word) = state.about_package();
+        let text = format!("Sonic 3 A.I.R.: {word}");
+        painter.text(pos2(screen.right() - GUTTER, 52.0), Align2::RIGHT_CENTER, text, medium(16.0), SOFT);
     }
     click
 }
@@ -336,6 +341,30 @@ impl View<'_> {
         let width = (self.screen.right() - GUTTER - left).min(640.0);
         painter.text(pos2(left, 92.0), Align2::LEFT_TOP, &game.title, bold(32.0), TEXT);
         let mut top = 144.0;
+        if state.is_apart(state.listed) {
+            let (is_there, word) = state.about_package();
+            let middle = pos2(left + 6.0, top + 12.0);
+            if is_there {
+                painter.circle_filled(middle, 5.0, GOOD);
+            } else {
+                painter.circle_stroke(middle, 4.5, Stroke::new(1.5, MUTED));
+            }
+            let text = format!("{}: {word}", self.pick("Its official program", "Su programa oficial"));
+            let color = if is_there || state.installing.is_some() { TEXT } else { SOFT };
+            top = paragraph(painter, pos2(left + 24.0, top), width - 24.0, 2, medium(16.0), color, &text) + 5.0;
+            if let (Some(progress), Some(package)) = (state.installing, &state.package) {
+                let part = match progress {
+                    Progress::Starting => 0.0,
+                    Progress::Downloading(done) => (done as f32 / package.size.max(1) as f32).min(1.0),
+                    Progress::Checking | Progress::Unpacking => 1.0,
+                };
+                let bar = Rect::from_min_size(pos2(left + 24.0, top + 3.0), vec2((width - 24.0).min(360.0), 6.0));
+                painter.rect_filled(bar, CornerRadius::same(3), faded(Color32::WHITE, 0.14));
+                let done = Rect::from_min_size(bar.min, vec2(bar.width() * part, bar.height()));
+                painter.rect_filled(done, CornerRadius::same(3), GOOD);
+                top += 18.0;
+            }
+        }
         for version in &game.versions {
             if !version.label.is_empty() {
                 painter.text(pos2(left, top), Align2::LEFT_TOP, &version.label, bold(17.0), TEXT);
@@ -376,6 +405,8 @@ impl View<'_> {
         let (mut click, mut at) = (None, left);
         for (index, button) in state.buttons().into_iter().enumerate() {
             let word = match button {
+                Button::Download => self.pick("Download the program", "Descargar el programa").to_owned(),
+                Button::StopDownload => self.pick("Stop the download", "Parar la descarga").to_owned(),
                 Button::Choose => self.pick("Choose a file", "Elegir archivo").to_owned(),
                 Button::Uninstall(version) => {
                     let label = if game.versions.len() > 1 { &game.versions[version].label } else { "" };
@@ -564,6 +595,10 @@ fn draw_dialog(ui: &Ui, painter: &Painter, screen: Rect, dialog: &Dialog, state:
             };
             (title, state.about_uninstall(files))
         }
+        Dialog::Download { game, .. } => {
+            let title = format!("{} {}", language.pick("Download", "Descargar"), state.games[*game].title);
+            (title, state.about_download())
+        }
         Dialog::Notice { title, text } => (title.clone(), text.clone()),
     };
     let width = 560.0;
@@ -595,6 +630,9 @@ fn draw_dialog(ui: &Ui, painter: &Painter, screen: Rect, dialog: &Dialog, state:
         Dialog::Quit(on_yes) => (*on_yes, language.pick("Stay", "Quedarse"), language.pick("Quit", "Salir")),
         Dialog::Uninstall { yes, .. } => {
             (*yes, language.pick("Keep it", "Conservar"), language.pick("Uninstall", "Desinstalar"))
+        }
+        Dialog::Download { yes, .. } => {
+            (*yes, language.pick("Not now", "Ahora no"), language.pick("Download", "Descargar"))
         }
         Dialog::Notice { .. } => {
             let seen = button(place(0.0), language.pick("Got it", "Entendido"), true, "seen");

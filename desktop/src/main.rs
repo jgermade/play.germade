@@ -8,6 +8,7 @@ mod input;
 mod journal;
 mod library;
 mod pack;
+mod package;
 mod run;
 mod state;
 mod ui;
@@ -18,6 +19,7 @@ use files::Folders;
 use glow::HasContext;
 use input::{Action, Held};
 use journal::Journal;
+use package::{Ended, Installing, Package};
 use run::{Ending, Running};
 use sdl3::{
     GamepadSubsystem, Sdl,
@@ -205,7 +207,20 @@ fn play(options: &Options) -> Result<(), Failure> {
     let egui = egui::Context::default();
     egui.set_fonts(ui::fonts());
     let mut painter = egui_glow::Painter::new(gl, "", None, true)?;
-    let mut state = State::new(catalog::games(), folders.roms(), options.language, folders.versions());
+    let games = catalog::games();
+    let programs = base.join("engines");
+    // The only game whose program is downloaded apart.
+    let apart = games.iter().flat_map(|game| game.versions.iter().map(move |version| (game, version)));
+    let apart = apart.filter_map(|(game, version)| Some((game, version, version.run.package()?.to_owned()))).next();
+    let apart = apart.map(|(game, version, name)| (name, folders.engine(&version.engine).join(&game.slug)));
+    let package = apart.as_ref().and_then(|(name, data)| match Package::of(&programs, name, data) {
+        Ok(package) => Some(package),
+        Err(error) => {
+            journal.write(format_args!("no package of {name}: {error}"));
+            None
+        }
+    });
+    let mut state = State::new(games, folders.roms(), package, options.language, folders.versions());
     let mut at_once = false;
     if let Some(slug) = &options.play {
         let game = state.games.iter().position(|game| game.slug == *slug);
@@ -241,6 +256,7 @@ fn play(options: &Options) -> Result<(), Failure> {
     let mut events = sdl.event_pump()?;
     let mut held = Held::default();
     let mut running: Option<Running> = None;
+    let mut installing: Option<(usize, Installing)> = None;
     let mut deaf_until = Instant::now();
     let mut pointer = egui::Pos2::ZERO;
     let mut wheel = 0.0_f32;
@@ -365,6 +381,20 @@ fn play(options: &Options) -> Result<(), Failure> {
             state.kept(&dropped);
         }
 
+        // The program that is downloaded.
+        if let Some((game, one)) = &mut installing {
+            if quitting {
+                one.stop();
+            }
+            let ended = one.ended()?;
+            state.installing = Some(one.progress);
+            if let Some(ended) = ended {
+                journal.write(format_args!("the download ended: {ended:?}"));
+                state.downloaded(*game, ended);
+                installing = None;
+            }
+        }
+
         // The game that is played.
         let mut came_back = false;
         if let Some(game) = &mut running {
@@ -384,7 +414,7 @@ fn play(options: &Options) -> Result<(), Failure> {
                 hide(&mut window, &mut hidden, &mut journal);
             }
         }
-        if quitting && running.is_none() {
+        if quitting && running.is_none() && installing.is_none() {
             journal.write("the end");
             painter.destroy();
             return Ok(());
@@ -470,12 +500,26 @@ fn play(options: &Options) -> Result<(), Failure> {
                 journal.write(format_args!("chosen: {}", path.display()));
                 state.keeping += usize::from(keeper.give(vec![path], Some(game)));
             }
+            Some(Request::Download(game)) => {
+                if let Some((name, data)) = &apart {
+                    journal.write(format_args!("downloads the package of {name}"));
+                    let log = folders.logs().join(format!("{}-download.log", state.games[game].slug));
+                    match Installing::start(&programs, name, data, log) {
+                        Ok(one) => installing = Some((game, one)),
+                        Err(error) => state.downloaded(game, Ended::Badly(error.to_string())),
+                    }
+                }
+            }
+            Some(Request::StopDownload) => {
+                if let Some((_, one)) = &mut installing {
+                    one.stop();
+                }
+            }
             Some(Request::Play { game, version }) => {
                 // In the units of the windows, as the games' programs ask for it.
                 let whole = (!options.windowed).then(|| window.size());
                 let one = &state.games[game];
                 let log = folders.logs().join(format!("{}.log", one.slug));
-                let programs = base.join("engines");
                 let version = &one.versions[version];
                 let found = state.library.found(&state.games, version);
                 let started =

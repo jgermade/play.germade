@@ -6,6 +6,7 @@ use crate::{
     drop::{Dropped, Outcome},
     input::Action,
     library::{Library, Status},
+    package::{Ended, Package, Progress},
     ui::Click,
 };
 use std::{
@@ -37,6 +38,11 @@ pub enum Dialog {
         files: Vec<PathBuf>,
         yes: bool,
     },
+    /// Whether to download the program of a game.
+    Download {
+        game: usize,
+        yes: bool,
+    },
     Notice {
         title: String,
         text: String,
@@ -54,12 +60,17 @@ pub enum Request {
     Keep(PathBuf, usize),
     /// Another version of a game was chosen.
     Remember,
+    /// Downloads the program of this game, and stops doing it.
+    Download(usize),
+    StopDownload,
     Quit,
 }
 
 /// What can be done with a game in the view to install.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
+    Download,
+    StopDownload,
     Choose,
     Uninstall(usize),
 }
@@ -81,6 +92,10 @@ const TOLD: usize = 6;
 pub struct State {
     pub games: Vec<Game>,
     pub library: Library,
+    /// The program of the only game that has it apart. None if there is none for this system.
+    pub package: Option<Package>,
+    /// How far its installation is.
+    pub installing: Option<Progress>,
     pub language: Language,
     pub screen: Screen,
     /// The games that are shown at home.
@@ -107,10 +122,18 @@ pub struct State {
 
 impl State {
     /// Without any game, it starts where they are installed.
-    pub fn new(games: Vec<Game>, roms: PathBuf, language: Language, versions: BTreeMap<String, String>) -> Self {
+    pub fn new(
+        games: Vec<Game>,
+        roms: PathBuf,
+        package: Option<Package>,
+        language: Language,
+        versions: BTreeMap<String, String>,
+    ) -> Self {
         let mut state = Self {
             games,
             library: Library::new(roms),
+            package,
+            installing: None,
             language,
             screen: Screen::Home,
             shown: Vec::new(),
@@ -154,14 +177,28 @@ impl State {
     /// The versions of a game that can be played.
     pub fn installed(&self, game: usize) -> Vec<usize> {
         let versions = self.games[game].versions.iter().enumerate();
-        versions.filter(|(_, version)| self.library.is_installed(&self.games, version)).map(|(i, _)| i).collect()
+        let can_play = |version: &Version| self.has_program(version) && self.library.is_installed(&self.games, version);
+        versions.filter(|(_, version)| can_play(version)).map(|(i, _)| i).collect()
+    }
+
+    /// Whether the program of a version is there. Most are in ours.
+    fn has_program(&self, version: &Version) -> bool {
+        version.run.package().is_none() || self.package.as_ref().is_some_and(Package::is_installed)
+    }
+
+    /// Whether the program of this game has to be downloaded.
+    pub fn is_apart(&self, game: usize) -> bool {
+        self.games[game].versions.iter().any(|version| version.run.package().is_some())
     }
 
     pub fn how_installed(&self, game: usize) -> Installed {
         let (there, versions) = (self.installed(game).len(), &self.games[game].versions);
         let is_wrong = |version: &Version| {
             let wrong = |file| matches!(self.library.status(&self.games, file), Status::Wrong(_) | Status::NoKey(_));
-            version.files.iter().any(wrong)
+            // Of its program and its files, only one of them.
+            let half = version.run.package().is_some()
+                && self.has_program(version) != self.library.is_installed(&self.games, version);
+            half || version.files.iter().any(wrong)
         };
         match there {
             0 if versions.iter().any(is_wrong) => Installed::Wrong,
@@ -180,8 +217,20 @@ impl State {
     }
 
     pub fn buttons(&self) -> Vec<Button> {
-        let uninstall = self.installed(self.listed).into_iter().map(Button::Uninstall);
-        std::iter::once(Button::Choose).chain(uninstall).collect()
+        let game = self.listed;
+        let mut buttons = Vec::new();
+        let mut uninstall = self.installed(game);
+        if self.is_apart(game) {
+            match (&self.package, self.installing) {
+                (_, Some(Progress::Starting | Progress::Downloading(_))) => buttons.push(Button::StopDownload),
+                (_, Some(_)) | (None, None) => {}
+                (Some(package), None) if package.is_installed() => uninstall = vec![0],
+                (Some(_), None) => buttons.push(Button::Download),
+            }
+        }
+        buttons.push(Button::Choose);
+        buttons.extend(uninstall.into_iter().map(Button::Uninstall));
+        buttons
     }
 
     pub fn act(&mut self, action: Action) -> Option<Request> {
@@ -224,11 +273,20 @@ impl State {
     fn answer(&mut self, action: Action) -> Option<Request> {
         match (self.dialog.as_mut()?, action) {
             (_, Action::Up | Action::Down | Action::Version | Action::Install) => {}
-            (Dialog::Quit(yes) | Dialog::Uninstall { yes, .. }, Action::Left | Action::Right) => {
+            (
+                Dialog::Quit(yes) | Dialog::Uninstall { yes, .. } | Dialog::Download { yes, .. },
+                Action::Left | Action::Right,
+            ) => {
                 *yes = action == Action::Right;
             }
             (Dialog::Notice { .. }, Action::Left | Action::Right) => {}
             (Dialog::Quit(true), Action::Accept) => return Some(Request::Quit),
+            (Dialog::Download { game, yes: true }, Action::Accept) => {
+                let game = *game;
+                self.dialog = None;
+                self.installing = Some(Progress::Starting);
+                return Some(Request::Download(game));
+            }
             (Dialog::Uninstall { files, yes: true, .. }, Action::Accept) => {
                 let files = std::mem::take(files);
                 self.dialog = None;
@@ -307,6 +365,8 @@ impl State {
                 }
             }
             Action::Accept => match self.buttons()[self.button] {
+                Button::Download => self.dialog = Some(Dialog::Download { game: self.listed, yes: true }),
+                Button::StopDownload => return Some(Request::StopDownload),
                 Button::Choose => self.open_browser(),
                 Button::Uninstall(version) => self.ask_uninstall(version),
             },
@@ -376,7 +436,9 @@ impl State {
     fn ask_uninstall(&mut self, version: usize) {
         self.look();
         let game = self.listed;
-        let files = self.library.only_of(&self.games, (game, version));
+        let mut files = self.library.only_of(&self.games, (game, version));
+        let package = self.package.as_ref().filter(|package| self.is_apart(game) && package.is_installed());
+        files.extend(package.map(|package| package.folder.clone()));
         if files.is_empty() {
             let text = self.language.pick(
                 "Its files are also those of another game that is installed. Uninstall that one first.",
@@ -390,21 +452,26 @@ impl State {
 
     /// What is told before deleting files.
     pub fn about_uninstall(&self, files: &[PathBuf]) -> String {
+        let pick = |english, spanish| self.language.pick(english, spanish);
+        let folder = short(&self.library.folder);
+        let (ours, others): (Vec<_>, Vec<_>) = files.iter().partition(|path| path.starts_with(&self.library.folder));
         let names: Vec<_> =
-            files.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy()).collect();
-        let (names, folder) = (names.join(", "), short(&self.library.folder));
-        match self.language {
-            Language::English => {
-                format!("This is deleted from {folder}: {names}.\n\nYour saved games and settings stay.")
-            }
-            Language::Spanish => {
-                format!("Se borra de {folder}: {names}.\n\nTus partidas guardadas y tus ajustes se quedan.")
-            }
+            ours.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy()).collect();
+        let mut text = String::new();
+        if !names.is_empty() {
+            text = format!("{} {folder}: {}.\n\n", pick("This is deleted from", "Se borra de"), names.join(", "));
         }
+        if !others.is_empty() {
+            text += pick("The program that was downloaded is deleted.", "Se borra el programa descargado.");
+            text += "\n\n";
+        }
+        text + pick("Your saved games and settings stay.", "Tus partidas guardadas y tus ajustes se quedan.")
     }
 
     fn delete(&mut self, files: &[PathBuf]) {
-        let fails = files.iter().filter_map(|path| Some(format!("{}: {}", short(path), fs::remove_file(path).err()?)));
+        let is_package = |path: &PathBuf| self.package.as_ref().is_some_and(|package| package.folder == *path);
+        let delete = |path| if is_package(path) { fs::remove_dir_all(path) } else { fs::remove_file(path) };
+        let fails = files.iter().filter_map(|path| Some(format!("{}: {}", short(path), delete(path).err()?)));
         let fails: Vec<_> = fails.collect();
         if !fails.is_empty() {
             let title = self.language.pick("It could not be deleted", "No se pudo borrar");
@@ -489,6 +556,71 @@ impl State {
         }
     }
 
+    /// The program of a game was downloaded, or not. What was being seen stays.
+    pub fn downloaded(&mut self, game: usize, ended: Ended) {
+        self.installing = None;
+        if let (Ended::Stopped, Some(package)) = (&ended, &self.package)
+            && !package.is_installed()
+        {
+            // The half that was there. If it stays, it goes the next time.
+            let _ = fs::remove_dir_all(&package.folder);
+        }
+        self.look();
+        if let Ended::Badly(why) = ended {
+            let title = self.games[game].title.clone();
+            let what = match why.starts_with("download failed") {
+                true => self
+                    .language
+                    .pick("It could not be downloaded. Is there a connection?", "No se pudo descargar. ¿Hay conexión?"),
+                false => self.language.pick("It could not be installed.", "No se pudo instalar."),
+            };
+            let text = format!("{what}\n\n{why}");
+            self.dialog = Some(Dialog::Notice { title, text });
+        }
+    }
+
+    /// How the program of a game that is apart is, and whether it is there.
+    pub fn about_package(&self) -> (bool, String) {
+        let pick = |english, spanish| self.language.pick(english, spanish);
+        let Some(package) = &self.package else {
+            return (false, pick("there is none for this system", "no lo hay para este sistema").into());
+        };
+        let size = self.megabytes(package.size);
+        let of = pick("of", "de");
+        let text = match self.installing {
+            None if package.is_installed() => return (true, pick("it is there", "está").into()),
+            None => format!("{}, {size} MB", pick("to be downloaded", "por descargar")),
+            Some(Progress::Starting) => pick("starting", "empezando").into(),
+            Some(Progress::Downloading(done)) => {
+                format!("{} {} {of} {size} MB", pick("downloading", "descargando"), self.megabytes(done))
+            }
+            Some(Progress::Checking) => pick("checking it", "comprobándolo").into(),
+            Some(Progress::Unpacking) => pick("unpacking it", "desempaquetándolo").into(),
+        };
+        (false, text)
+    }
+
+    /// What is told before downloading it.
+    pub fn about_download(&self) -> String {
+        let Some(package) = &self.package else { return String::new() };
+        let (version, size, place) = (&package.version, self.megabytes(package.size), short(&package.folder));
+        match self.language {
+            Language::English => format!(
+                "Its official version {version}, by Eukaryot, is downloaded from github.com/Eukaryot/sonic3air: {size} MB. It is free \
+                 software (GPL-3.0), and goes to {place}."
+            ),
+            Language::Spanish => format!(
+                "Se descarga su versión oficial {version}, de Eukaryot, desde github.com/Eukaryot/sonic3air: {size} MB. Es software \
+                 libre (GPL-3.0), y va a {place}."
+            ),
+        }
+    }
+
+    fn megabytes(&self, bytes: u64) -> String {
+        let text = format!("{:.1}", bytes as f64 / 1e6);
+        if self.language == Language::Spanish { text.replace('.', ",") } else { text }
+    }
+
     pub fn failed(&mut self, game: usize, why: &str, log: &Path) {
         let (title, log) = (self.games[game].title.clone(), short(log));
         let text = match self.language {
@@ -514,10 +646,88 @@ mod tests {
     use crate::{
         files::tests::Temporary,
         library::tests::{made_up, set, version},
+        pack::tests::sonic_3k,
+        package::tests::package,
     };
 
     fn state(folder: &Temporary) -> State {
-        State::new(made_up(), folder.0.clone(), Language::English, BTreeMap::new())
+        State::new(made_up(), folder.0.clone(), None, Language::English, BTreeMap::new())
+    }
+
+    /// On the page of Sonic 3 A.I.R., whose program is there or not.
+    fn air(folder: &Temporary, is_there: bool) -> (State, usize) {
+        let roms = folder.0.join("roms");
+        fs::create_dir_all(&roms).unwrap();
+        let package = Some(package(&folder.0.join("data"), is_there));
+        let mut state = State::new(made_up(), roms, package, Language::English, BTreeMap::new());
+        let (game, _) = version(&state.games, "sonic3air", "air");
+        state.list(game);
+        state.screen = Screen::Install;
+        (state, game)
+    }
+
+    #[test]
+    fn the_program_of_a_game_is_downloaded_only_if_the_player_wants() {
+        let folder = Temporary::new();
+        let (mut state, game) = air(&folder, false);
+        assert_eq!(
+            (state.how_installed(game), state.buttons()),
+            (Installed::No, vec![Button::Download, Button::Choose])
+        );
+        act(&mut state, &[Action::Accept]);
+        assert!(state.about_download().contains("20.0 MB"));
+        assert_eq!(act(&mut state, &[Action::Left, Action::Accept]), None);
+        assert_eq!((state.dialog.clone(), state.installing), (None, None));
+        assert_eq!(act(&mut state, &[Action::Accept, Action::Accept]), Some(Request::Download(game)));
+        // While it does, it can be stopped, and the half goes.
+        assert_eq!(state.buttons(), [Button::StopDownload, Button::Choose]);
+        state.installing = Some(Progress::Downloading(5_000_000));
+        assert_eq!(state.about_package(), (false, "downloading 5.0 of 20.0 MB".into()));
+        assert_eq!(act(&mut state, &[Action::Accept]), Some(Request::StopDownload));
+        let half = folder.0.join("data/apps/sonic3air/1.partial");
+        fs::create_dir_all(&half).unwrap();
+        state.downloaded(game, Ended::Stopped);
+        assert!(!half.exists());
+        assert_eq!((state.dialog.clone(), state.buttons()[0]), (None, Button::Download));
+        state.installing = Some(Progress::Unpacking);
+        assert_eq!(state.buttons(), [Button::Choose]);
+        state.downloaded(game, Ended::Badly("no room".into()));
+        assert!(matches!(&state.dialog, Some(Dialog::Notice { text, .. }) if text.contains("no room")));
+    }
+
+    #[test]
+    fn a_game_with_its_program_apart_needs_both_things() {
+        let folder = Temporary::new();
+        let (mut state, game) = air(&folder, false);
+        let rom = state.library.folder.join("x.bin");
+        fs::write(&rom, sonic_3k()).unwrap();
+        state.look();
+        assert_eq!((state.how_installed(game), state.shown.len()), (Installed::Wrong, 0));
+        package(&folder.0.join("data"), true);
+        state.look();
+        assert_eq!((state.how_installed(game), &state.shown), (Installed::All, &vec![game]));
+        // Both go, and nothing else.
+        let saves = folder.0.join("data/Sonic3AIR");
+        fs::create_dir_all(&saves).unwrap();
+        act(&mut state, &[Action::Right, Action::Accept]);
+        let Some(Dialog::Uninstall { files, .. }) = &state.dialog else { panic!() };
+        let text = state.about_uninstall(files);
+        assert!(text.contains("x.bin") && text.contains("program") && !text.contains("sonic3air"));
+        act(&mut state, &[Action::Right, Action::Accept]);
+        assert!(!rom.exists() && !folder.0.join("data/apps/sonic3air").exists() && saves.exists());
+        assert_eq!((state.how_installed(game), state.dialog), (Installed::No, None));
+    }
+
+    #[test]
+    fn the_program_can_be_uninstalled_without_the_game() {
+        let folder = Temporary::new();
+        let (mut state, game) = air(&folder, true);
+        assert_eq!(state.how_installed(game), Installed::Wrong);
+        assert_eq!(state.buttons(), [Button::Choose, Button::Uninstall(0)]);
+        // In a system without it there is nothing to do with it.
+        state.package = None;
+        assert_eq!(state.buttons(), [Button::Choose]);
+        assert!(!state.about_package().0);
     }
 
     fn act(state: &mut State, actions: &[Action]) -> Option<Request> {

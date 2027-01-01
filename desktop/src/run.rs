@@ -7,6 +7,7 @@ use crate::{
 use std::{
     fs::{self, File},
     io,
+    os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
     time::{Duration, Instant},
@@ -26,7 +27,7 @@ pub fn command(
 ) -> io::Result<Command> {
     let home = folders.engine(&version.engine);
     match &version.run {
-        Run::RsdkAir { game, files } => {
+        Run::RsdkAir { game, files, .. } => {
             // It looks for the files in a folder of its own, by its own names.
             let data = home.join(slug);
             fs::create_dir_all(data.join("roms"))?;
@@ -41,6 +42,11 @@ pub fn command(
             // settings: it is written before their first start, and from then on it is the player's.
             let settings = match game.as_str() {
                 "sonic1md" | "sonic2md" => None,
+                // It is a program of its own, whose saved games would be out of our folder. On a Mac they are.
+                "s3air" => {
+                    command.env("XDG_DATA_HOME", &data);
+                    Some(("Sonic3AIR/settings.json", "{ \"Fullscreen\": 1 }\n"))
+                }
                 "mania" => Some(("Settings.ini", "[Video]\nwindowed=n\nexclusiveFS=n\n")),
                 _ => Some(("settings.ini", "[Window]\nFullScreen=true\n")),
             };
@@ -48,7 +54,10 @@ pub fn command(
                 (Some((width, height)), None) => {
                     command.args(["--", "--window", &format!("0,0,{width},{height},full")]);
                 }
-                (Some(_), Some((name, text))) => first(&data.join("saves").join(game).join(name), text)?,
+                (Some(_), Some((name, text))) => {
+                    let place = if game == "s3air" { data } else { data.join("saves").join(game) };
+                    first(&place.join(name), text)?;
+                }
                 (None, _) => {}
             }
             Ok(command)
@@ -78,7 +87,7 @@ fn first(settings: &Path, text: &str) -> io::Result<()> {
     fs::write(settings, text)
 }
 
-fn program(programs: &Path, name: &str) -> io::Result<Command> {
+pub fn program(programs: &Path, name: &str) -> io::Result<Command> {
     let folder = programs.join(name);
     let path = folder.join(name);
     if !path.is_file() {
@@ -97,6 +106,17 @@ fn link(file: Option<&Path>, at: &Path) -> io::Result<()> {
         _ => {}
     }
     file.map_or(Ok(()), |file| std::os::unix::fs::symlink(file, at))
+}
+
+/// What the program starts is of its group: rsdk-air plays some games with another program, and downloads with others.
+pub fn as_group(command: &mut Command) {
+    command.process_group(0);
+}
+
+/// Sends a signal to a program and to all it started. Whether there was any of them. 0 only looks.
+pub fn signal(group: u32, signal: i32) -> bool {
+    // SAFETY: it only takes numbers. The group is that of a child that `as_group` made.
+    unsafe { libc::killpg(group as i32, signal) == 0 }
 }
 
 /// How a game ended.
@@ -125,6 +145,7 @@ impl Running {
     pub fn start(mut command: Command, log: PathBuf) -> io::Result<Self> {
         let output = File::create(&log)?;
         command.stdin(Stdio::null()).stdout(output.try_clone()?).stderr(output);
+        as_group(&mut command);
         Ok(Self { child: command.spawn()?, log, since: Instant::now(), asked: None })
     }
 
@@ -136,17 +157,21 @@ impl Running {
     pub fn stop(&mut self) {
         if self.asked.is_none() {
             self.asked = Some(Instant::now());
-            // The standard library only knows how to kill.
-            let _ = Command::new("kill").arg(self.child.id().to_string()).status();
+            signal(self.child.id(), libc::SIGTERM);
         }
     }
 
     /// How it ended, if it has.
     pub fn ending(&mut self) -> io::Result<Option<Ending>> {
-        if self.asked.is_some_and(|asked| asked.elapsed() > PATIENCE) {
-            self.child.kill()?;
+        let waits = self.asked.map(|asked| asked.elapsed() <= PATIENCE);
+        if waits == Some(false) {
+            signal(self.child.id(), libc::SIGKILL);
         }
         let Some(status) = self.child.try_wait()? else { return Ok(None) };
+        // rsdk-air can go before the program that it started, which may be saving the game.
+        if waits == Some(true) && signal(self.child.id(), 0) {
+            return Ok(None);
+        }
         // Asked to end, any way of doing it is right.
         let well = status.success() || self.asked.is_some();
         Ok(Some(if well { Ending::Well } else { Ending::Badly { why: reason(status), log: self.log.clone() } }))
@@ -210,6 +235,24 @@ mod tests {
         stubborn.stop();
         assert_eq!(wait(&mut stubborn), Ending::Well);
         assert!(start.elapsed() >= PATIENCE);
+    }
+
+    #[test]
+    fn what_a_game_started_ends_with_it() {
+        let folder = Temporary::new();
+        let gone = folder.0.join("gone");
+        let other = format!(
+            "trap 'sleep 0.3; echo > \"{}\"; exit' TERM; echo ready; while :; do sleep 0.05; done",
+            gone.display()
+        );
+        let mut game = shell(&format!("sh -c '{}' & wait", other.replace('\'', "'\\''")), &folder);
+        while fs::read_to_string(folder.0.join("log")).unwrap().is_empty() {
+            sleep(Duration::from_millis(5));
+        }
+        game.stop();
+        assert_eq!(wait(&mut game), Ending::Well);
+        assert!(gone.exists());
+        assert!(!signal(game.id(), 0));
     }
 
     /// Programs that do nothing, in their places.
@@ -295,6 +338,20 @@ mod tests {
             start(Some((1280, 720)));
             assert_eq!(fs::read_to_string(&settings).unwrap(), "mine");
         }
+    }
+
+    #[test]
+    fn sonic_3_air_keeps_its_things_in_our_folder() {
+        let folder = Temporary::new();
+        let (folders, programs, rom) = setup(&folder);
+        let data = folders.root.join("sonic3air/sonic3air");
+        let found = [Some(rom.clone())];
+        let command =
+            command("sonic3air", &of("sonic3air", "air"), &found, &folders, &programs, Some((1280, 720))).unwrap();
+        assert!(command.get_args().eq(["--game", "s3air", "--data-root", data.to_str().unwrap()].map(OsStr::new)));
+        assert!(command.get_envs().eq([(OsStr::new("XDG_DATA_HOME"), Some(data.as_os_str()))]));
+        assert_eq!(fs::read_link(data.join("roms/Sonic3K.md")).unwrap(), rom);
+        assert!(fs::read_to_string(data.join("Sonic3AIR/settings.json")).unwrap().contains("\"Fullscreen\": 1"));
     }
 
     #[test]

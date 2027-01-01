@@ -82,7 +82,7 @@ fn keep(games: &[Game], library: &Library, path: &Path, game: Option<usize>) -> 
     if has == Has::Pack(Pack::Either) {
         let is_it = |(place, file): &(Place, &GameFile)| Some(place.game) == game && file.pack.is_some();
         let Some((place, wanted)) = places(games).find(is_it) else { return Ok(Outcome::Unclear) };
-        if matches!(wanted.pack, Some(Pack::SonicCd | Pack::Mania)) {
+        if matches!(wanted.pack, Some(Pack::SonicCd | Pack::Mania | Pack::Sonic3K)) {
             return Ok(Outcome::Unclear);
         }
         if let Status::Ready(_) = library.status(games, wanted) {
