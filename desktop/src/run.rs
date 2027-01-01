@@ -1,7 +1,7 @@
 //! Starts a game's program, and waits for it. Each game is a process of its own: if it breaks, the launcher stays.
 
 use crate::{
-    catalog::{Game, Run},
+    catalog::{Run, Version},
     files::Folders,
 };
 use std::{
@@ -15,25 +15,41 @@ use std::{
 /// What a game has to end by itself when it is asked to, before it is killed.
 const PATIENCE: Duration = Duration::from_secs(3);
 
-/// How to start a game, with everything it needs in its place.
+/// How to start a version of a game, with everything it needs in its place. `found` has its files, each in the place of the catalog's.
 pub fn command(
-    game: &Game,
-    rom: &Path,
+    slug: &str,
+    version: &Version,
+    found: &[Option<PathBuf>],
     folders: &Folders,
     programs: &Path,
     screen: Option<(u32, u32)>,
 ) -> io::Result<Command> {
-    let home = folders.engine(&game.engine);
-    match &game.run {
-        Run::RsdkAir { game: id, rom: name } => {
-            // It looks for the ROM in a folder of its own, by its own name.
-            let data = home.join(&game.slug);
+    let home = folders.engine(&version.engine);
+    match &version.run {
+        Run::RsdkAir { game, files } => {
+            // It looks for the files in a folder of its own, by its own names.
+            let data = home.join(slug);
             fs::create_dir_all(data.join("roms"))?;
-            link(rom, &data.join("roms").join(name))?;
+            for (wanted, file) in version.files.iter().zip(found) {
+                if let Some(name) = files.get(&wanted.file) {
+                    link(file.as_deref(), &data.join("roms").join(name))?;
+                }
+            }
             let mut command = program(programs, "rsdk-air")?;
-            command.args(["--game", id, "--data-root"]).arg(data);
-            if let Some((width, height)) = screen {
-                command.args(["--", "--window", &format!("0,0,{width},{height},full")]);
+            command.args(["--game", game, "--data-root"]).arg(&data);
+            // Only the Mega Drive's games are told where to open. The others end if they are, and have it in their
+            // settings: it is written before their first start, and from then on it is the player's.
+            let settings = match game.as_str() {
+                "sonic1md" | "sonic2md" => None,
+                "mania" => Some(("Settings.ini", "[Video]\nwindowed=n\nexclusiveFS=n\n")),
+                _ => Some(("settings.ini", "[Window]\nFullScreen=true\n")),
+            };
+            match (screen, settings) {
+                (Some((width, height)), None) => {
+                    command.args(["--", "--window", &format!("0,0,{width},{height},full")]);
+                }
+                (Some(_), Some((name, text))) => first(&data.join("saves").join(game).join(name), text)?,
+                (None, _) => {}
             }
             Ok(command)
         }
@@ -42,15 +58,24 @@ pub fn command(
             // fightnow that the player may have.
             let settings = home.join("fightnow/fightnow/settings.txt");
             // On a Mac it does not look there, and has the player's own.
-            if screen.is_some() && !cfg!(target_os = "macos") && !settings.exists() {
-                fs::create_dir_all(home.join("fightnow/fightnow"))?;
-                fs::write(&settings, "fullscreen=1\n")?;
+            if screen.is_some() && !cfg!(target_os = "macos") {
+                first(&settings, "fullscreen=1\n")?;
             }
             let mut command = program(programs, "fightnow")?;
-            command.arg(rom).env("XDG_DATA_HOME", home);
+            // The first one is the set. Its key, if it is apart, is found next to it.
+            command.args(found.iter().flatten().next()).env("XDG_DATA_HOME", home);
             Ok(command)
         }
     }
+}
+
+/// Writes a program's settings if it does not have them yet.
+fn first(settings: &Path, text: &str) -> io::Result<()> {
+    if settings.exists() {
+        return Ok(());
+    }
+    fs::create_dir_all(settings.parent().unwrap_or(settings))?;
+    fs::write(settings, text)
 }
 
 fn program(programs: &Path, name: &str) -> io::Result<Command> {
@@ -64,14 +89,14 @@ fn program(programs: &Path, name: &str) -> io::Result<Command> {
     Ok(command)
 }
 
-/// `at` becomes another name of `file`. Only what this made before is replaced.
-fn link(file: &Path, at: &Path) -> io::Result<()> {
+/// `at` becomes another name of `file`, or goes if there is none. Only what this made before is replaced.
+fn link(file: Option<&Path>, at: &Path) -> io::Result<()> {
     match fs::symlink_metadata(at) {
         Ok(there) if there.is_symlink() => fs::remove_file(at)?,
-        Ok(_) => return Err(io::Error::other(format!("{} is in the way", at.display()))),
-        Err(_) => {}
+        Ok(_) if file.is_some() => return Err(io::Error::other(format!("{} is in the way", at.display()))),
+        _ => {}
     }
-    std::os::unix::fs::symlink(file, at)
+    file.map_or(Ok(()), |file| std::os::unix::fs::symlink(file, at))
 }
 
 /// How a game ended.
@@ -140,7 +165,7 @@ fn reason(status: ExitStatus) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{catalog::games, files::tests::Temporary};
+    use crate::{catalog::games, files::tests::Temporary, library::tests::version};
     use std::{ffi::OsStr, os::unix::fs::PermissionsExt, thread::sleep};
 
     fn shell(script: &str, folder: &Temporary) -> Running {
@@ -202,22 +227,73 @@ mod tests {
         (folders, programs, rom)
     }
 
-    fn game(slug: &str) -> Game {
-        games().into_iter().find(|game| game.slug == slug).unwrap()
+    fn of(slug: &str, id: &str) -> Version {
+        let games = games();
+        let (game, one) = version(&games, slug, id);
+        games[game].versions[one].clone()
     }
 
     #[test]
-    fn rsdk_air_gets_the_rom_by_its_name() {
+    fn rsdk_air_gets_the_files_by_its_names() {
         let folder = Temporary::new();
         let (folders, programs, rom) = setup(&folder);
-        // The second time the link is there already.
+        let data = folders.root.join("hedge/sonic2");
+        let start = |found: [Option<PathBuf>; 2]| {
+            command("sonic2", &of("sonic2", "megadrive"), &found, &folders, &programs, Some((1920, 1080))).unwrap()
+        };
+        // The second time the links are there already.
         for _ in 0..2 {
-            let command = command(&game("sonic2"), &rom, &folders, &programs, Some((1920, 1080))).unwrap();
-            let data = folders.root.join("hedge/sonic2");
+            let command = start([Some(rom.clone()), Some(rom.clone())]);
             let expected =
                 ["--game", "sonic2md", "--data-root", data.to_str().unwrap(), "--", "--window", "0,0,1920,1080,full"];
             assert!(command.get_args().eq(expected.map(OsStr::new)));
-            assert_eq!(fs::read_to_string(data.join("roms/Sonic2.md")).unwrap(), "abc");
+            for name in ["Sonic2.md", "SonicDefinitive.md"] {
+                assert_eq!(fs::read_to_string(data.join("roms").join(name)).unwrap(), "abc");
+            }
+        }
+        // What is not there any more goes.
+        start([Some(rom.clone()), None]);
+        assert!(fs::symlink_metadata(data.join("roms/SonicDefinitive.md")).is_err());
+        assert!(data.join("roms/Sonic2.md").exists());
+    }
+
+    #[test]
+    fn each_engine_has_its_own_folder() {
+        let folder = Temporary::new();
+        let (folders, programs, rom) = setup(&folder);
+        for (slug, game, link) in [
+            ("sonic1", "sonic1", "rsdkv4/sonic1/roms/Sonic1.rsdk"),
+            ("soniccd", "soniccd", "rsdkv3/soniccd/roms/SonicCD.rsdk"),
+            ("sonicmania", "mania", "rsdkv5/sonicmania/roms/SonicMania.rsdk"),
+        ] {
+            let command = command(slug, &of(slug, "rsdk"), &[Some(rom.clone())], &folders, &programs, None).unwrap();
+            assert_eq!(command.get_args().nth(1), Some(OsStr::new(game)));
+            assert_eq!(fs::read_link(folders.root.join(link)).unwrap(), rom);
+        }
+    }
+
+    /// The engines of these end if they are told where to open: with `--window`, none of them could be played.
+    #[test]
+    fn the_games_of_rsdk_start_in_full_screen_by_their_settings() {
+        let folder = Temporary::new();
+        let (folders, programs, rom) = setup(&folder);
+        for (slug, settings, text) in [
+            ("sonic1", "rsdkv4/sonic1/saves/sonic1/settings.ini", "FullScreen=true"),
+            ("sonic2", "rsdkv4/sonic2/saves/sonic2/settings.ini", "FullScreen=true"),
+            ("soniccd", "rsdkv3/soniccd/saves/soniccd/settings.ini", "FullScreen=true"),
+            ("sonicmania", "rsdkv5/sonicmania/saves/mania/Settings.ini", "windowed=n"),
+        ] {
+            let (version, settings) = (of(slug, "rsdk"), folders.root.join(settings));
+            let start = |screen| command(slug, &version, &[Some(rom.clone())], &folders, &programs, screen).unwrap();
+            start(None);
+            assert!(!settings.exists());
+            let command = start(Some((1280, 720)));
+            assert!(!command.get_args().any(|one| one == "--"));
+            assert!(fs::read_to_string(&settings).unwrap().contains(text));
+            // What the player chose later stays.
+            fs::write(&settings, "mine").unwrap();
+            start(Some((1280, 720)));
+            assert_eq!(fs::read_to_string(&settings).unwrap(), "mine");
         }
     }
 
@@ -227,9 +303,15 @@ mod tests {
         let (folders, programs, rom) = setup(&folder);
         let place = folders.root.join("hedge/sonic2/roms");
         fs::create_dir_all(&place).unwrap();
-        fs::write(place.join("Sonic2.md"), "mine").unwrap();
-        assert!(command(&game("sonic2"), &rom, &folders, &programs, None).is_err());
-        assert_eq!(fs::read_to_string(place.join("Sonic2.md")).unwrap(), "mine");
+        for name in ["Sonic2.md", "SonicDefinitive.md"] {
+            fs::write(place.join(name), "mine").unwrap();
+        }
+        let version = of("sonic2", "megadrive");
+        assert!(command("sonic2", &version, &[Some(rom), None], &folders, &programs, None).is_err());
+        assert!(command("sonic2", &version, &[None, None], &folders, &programs, None).is_ok());
+        for name in ["Sonic2.md", "SonicDefinitive.md"] {
+            assert_eq!(fs::read_to_string(place.join(name)).unwrap(), "mine");
+        }
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -237,7 +319,8 @@ mod tests {
     fn fightnow_starts_in_full_screen_only_the_first_time() {
         let folder = Temporary::new();
         let (folders, programs, rom) = setup(&folder);
-        let start = || command(&game("sf2"), &rom, &folders, &programs, Some((1280, 720))).unwrap();
+        let found = [Some(rom.clone()), None];
+        let start = || command("ssf2", &of("ssf2", "arcade"), &found, &folders, &programs, Some((1280, 720))).unwrap();
         let settings = folders.root.join("fightnow/fightnow/fightnow/settings.txt");
         let command = start();
         assert!(command.get_args().eq([rom.as_os_str()]));
@@ -252,7 +335,8 @@ mod tests {
     fn a_program_that_is_not_there_is_an_error() {
         let folder = Temporary::new();
         let (folders, _, rom) = setup(&folder);
-        let error = command(&game("sf2"), &rom, &folders, &folder.0, None).unwrap_err();
+        let version = of("sf2", "world-warrior");
+        let error = command("sf2", &version, &[Some(rom)], &folders, &folder.0, None).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
     }
 }

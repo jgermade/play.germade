@@ -1,23 +1,35 @@
 # play.germade for the desktop
 
 A native launcher (Rust, SDL3, egui) for Linux and Macs with Apple silicon, worked by a pad: made for Steam's game mode (gamescope). It opens
-each game's own program, waits for it and comes back. No browser. It is an early proof, with two games:
+each game's own program, waits for it and comes back. No browser. It is an early proof, with seven games:
 
-| Game | File, in `~/.local/share/play.germade/roms/` | Program |
+| Game | Files | Program |
 |---|---|---|
-| Sonic the Hedgehog 2 | The Mega Drive ROM, revision 01. Any name, ending in `.bin`, `.md` or `.gen` | [rsdk-air](https://github.com/jgermade/rsdk-air) |
-| Street Fighter II | `sf2.zip` (MAME's World 910522 set) | [fightnow](https://github.com/jgermade/fightnow) |
+| Sonic the Hedgehog | *Mega Drive*: its ROM, revision 01. *RSDK*: the `Data.rsdk` of the 2013 version | [rsdk-air](https://github.com/jgermade/rsdk-air) |
+| Sonic the Hedgehog 2 | *Mega Drive*: its ROM, revision 01. *RSDK*: the `Data.rsdk` of the 2013 version | rsdk-air |
+| Sonic CD, Sonic Mania | The `Data.rsdk` of each one | rsdk-air |
+| Street Fighter II | *The World Warrior*: MAME's `sf2.zip` (World 910522). *Champion Edition*: `sf2ce.zip` | [fightnow](https://github.com/jgermade/fightnow) |
+| Super Street Fighter II, Street Fighter Alpha 3 | `ssf2.zip`, `sfa3.zip`, and their keys if they are not inside | fightnow |
 
-**No game is included**: you bring your own files. The folder is made the first time that it is opened.
+The ROM of *Sonic 1 Definitive* is optional, and gives its sprites to the two games of the Mega Drive.
 
-A file that is dropped on the window is known by what it has, whatever its name: a cartridge by its SHA-256, also alone in a `.zip`, and
-an arcade set by the CRC-32 of the files in its `.zip`. It is copied with the right name; nothing is moved or overwritten, and what is not
-known is not kept.
+**No game is included**: you bring your own files. Only the games that have them are in the launcher.
+
+## To install games
+
+*Install games*, the last tile (or X on the pad, or I), has all of them, and the files that each one needs. Drop them on the window, or use
+*Choose a file*, that works with the pad. Here they can be uninstalled too: their files are deleted, and the saved games stay.
+
+A file is known by what it has, whatever its name: a cartridge by its SHA-256, also alone in a `.zip`; an arcade set by the CRC-32 of the
+files in its `.zip`; a `Data.rsdk` by the game that it has inside. It is copied to `~/.local/share/play.germade/roms/`, and what is there already is not
+overwritten. The files can also be copied there by hand, with any name.
+
+A game with two versions keeps the last one that was chosen: Y on the pad, Tab, or a click.
 
 ## In Steam
 
 1. Unpack it where it is going to stay, and open `play-germade` once from the desktop.
-2. Drop your files on its window, or copy them to `~/.local/share/play.germade/roms/`.
+2. Install your games.
 3. In Steam: *Add a Non-Steam Game*, *Browse*, and choose `play-germade`.
 
 It needs glibc 2.39 or later and OpenGL 3.3. `play-germade --help` tells the options.
@@ -28,9 +40,9 @@ If something goes wrong, `~/.local/share/play.germade/logs/` says what happened:
 
 1. Unpack the `.zip`. The application is not signed by a known developer, so macOS stops it. If you trust it, take the
    mark of the download away, with the path of the folder: `xattr -dr com.apple.quarantine play-germade-*-macos-arm64`
-2. Open `play.germade` and drop your files on its window, or copy them to `~/Library/Application Support/play.germade/roms/`.
+2. Open `play.germade` and install your games. The files go to `~/Library/Application Support/play.germade/roms/`.
 
-It opens in a window; F11 is the whole screen. There, `logs/` is next to `roms/`, and *Street Fighter II* shares its settings with
+It opens in a window; F11 is the whole screen. There, `logs/` is next to `roms/`, and fightnow's games share their settings with
 the fightnow that you may have.
 
 ## Development

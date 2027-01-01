@@ -1,6 +1,8 @@
 //! The games, as the web's catalog has them (`scripts/export-desktop-catalog.mjs`).
 
+use crate::pack::Pack;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
@@ -44,15 +46,21 @@ impl Text {
     }
 }
 
-/// A file that the player brings.
+/// A file that the player brings. One of `sha256`, `sets`, `keys` and `pack` says how it is known.
 #[derive(Debug, Clone, Deserialize)]
 pub struct GameFile {
     pub file: String,
     pub accept: Vec<String>,
     pub sha256: Option<String>,
-    /// Of an arcade set, the CRC-32 of each file that has to be in the `.zip`, as `0a1b2c3d`.
+    /// Of an arcade set, the CRC-32 of each file that has to be in the `.zip`, as `0a1b2c3d`, in each of the ways that it can be. The keys of
+    /// the encrypted ones can be in another file.
     #[serde(default)]
-    pub crc32: Vec<String>,
+    pub sets: Vec<Vec<String>>,
+    /// The CRC-32 of a key. Any of them does.
+    #[serde(default)]
+    pub keys: Vec<String>,
+    /// Whose data it is.
+    pub pack: Option<Pack>,
     pub label: Text,
     pub optional: bool,
 }
@@ -61,12 +69,24 @@ pub struct GameFile {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "program", rename_all = "kebab-case")]
 pub enum Run {
-    /// Its name of the game, and the name it wants for the ROM.
+    /// Its name of the game, and the name it wants for each file.
     RsdkAir {
         game: String,
-        rom: String,
+        files: BTreeMap<String, String>,
     },
     Fightnow,
+}
+
+/// A way to play a game: with that engine, and those files.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Version {
+    pub id: String,
+    /// Empty when there is no other.
+    pub label: String,
+    pub description: Text,
+    pub engine: String,
+    pub files: Vec<GameFile>,
+    pub run: Run,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -74,26 +94,41 @@ pub struct Game {
     pub slug: String,
     pub title: String,
     pub year: u32,
-    pub description: Text,
     pub cover: String,
     pub accent: String,
-    pub engine: String,
-    pub files: Vec<GameFile>,
-    pub run: Run,
+    pub versions: Vec<Version>,
 }
 
 impl Game {
-    /// The file it cannot do without.
-    pub fn main_file(&self) -> &GameFile {
-        self.files.iter().find(|file| !file.optional).unwrap_or(&self.files[0])
-    }
-
     /// Its colour, `#rrggbb`.
     pub fn accent(&self) -> [u8; 3] {
         let digits = self.accent.trim_start_matches('#');
         let [_, r, g, b] = u32::from_str_radix(digits, 16).unwrap_or(0x33_41_55).to_be_bytes();
         [r, g, b]
     }
+}
+
+/// A file of a game: their places in the catalog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place {
+    pub game: usize,
+    pub version: usize,
+    pub file: usize,
+}
+
+impl Place {
+    pub fn of(self, games: &[Game]) -> &GameFile {
+        &games[self.game].versions[self.version].files[self.file]
+    }
+}
+
+/// Every file of every game. Two versions can want the same one.
+pub fn places(games: &[Game]) -> impl Iterator<Item = (Place, &GameFile)> {
+    games.iter().enumerate().flat_map(|(game, one)| {
+        one.versions.iter().enumerate().flat_map(move |(version, one)| {
+            one.files.iter().enumerate().map(move |(file, one)| (Place { game, version, file }, one))
+        })
+    })
 }
 
 pub fn games() -> Vec<Game> {
@@ -108,9 +143,13 @@ mod tests {
     fn the_catalog_can_be_read() {
         let games = games();
         assert!(!games.is_empty());
-        for game in games {
-            assert!(!game.main_file().optional, "{}", game.slug);
-            assert!(!game.main_file().label.get(Language::Spanish).is_empty());
+        for version in games.iter().flat_map(|game| &game.versions) {
+            assert!(version.files.iter().any(|file| !file.optional), "{}", version.id);
+            assert!(!version.description.get(Language::Spanish).is_empty());
+        }
+        for (place, file) in places(&games) {
+            assert_eq!(place.of(&games).file, file.file);
+            assert!(!file.label.get(Language::Spanish).is_empty());
         }
     }
 

@@ -1,10 +1,13 @@
 //! play.germade for the desktop: shows the games, starts the program of the one that is chosen, and comes back.
 
+mod browse;
 mod catalog;
 mod drop;
 mod files;
 mod input;
 mod journal;
+mod library;
+mod pack;
 mod run;
 mod state;
 mod ui;
@@ -24,7 +27,7 @@ use sdl3::{
     mouse::{Cursor, MouseButton, SystemCursor},
     video::{GLProfile, SwapInterval, Window},
 };
-use state::{Request, State};
+use state::{Request, Screen, State};
 use std::{
     env,
     path::PathBuf,
@@ -32,7 +35,7 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use ui::{Art, Click};
+use ui::Art;
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -40,14 +43,16 @@ const HELP: &str = "play-germade [options]
 
   --windowed      a window, and not the whole screen: the usual on a Mac
   --fullscreen    the whole screen: the usual everywhere else
-  --play GAME     open this game at once: sonic2, sf2
+  --play GAME     open this game at once: sonic1, sonic2, soniccd, sonicmania, sf2, ssf2, sfa3
   --lang en|es    the language, if it is not to be the system's
   --keep-window   do not hide the launcher while a game is played
   --version
 
-The games' files can be dropped on the window. They go in ~/.local/share/play.germade/roms/, or on a Mac in
+Only the games whose files are there are shown. Install them from the launcher, or drop them on its window. They go in ~/.local/share/play.germade/roms/, or on a Mac in
 ~/Library/Application Support/play.germade/roms/";
 
+/// Two clicks nearer than this are one.
+const TWICE: Duration = Duration::from_millis(40);
 /// The window goes when the game's is there, or after this.
 const HIDE_AFTER: Duration = Duration::from_secs(3);
 /// After a game, what is still held from it does nothing.
@@ -200,12 +205,19 @@ fn play(options: &Options) -> Result<(), Failure> {
     let egui = egui::Context::default();
     egui.set_fonts(ui::fonts());
     let mut painter = egui_glow::Painter::new(gl, "", None, true)?;
-    let mut state = State::new(catalog::games(), folders.roms(), options.language);
+    let mut state = State::new(catalog::games(), folders.roms(), options.language, folders.versions());
     let mut at_once = false;
     if let Some(slug) = &options.play {
         let game = state.games.iter().position(|game| game.slug == *slug);
-        state.focus = game.ok_or_else(|| format!("there is no game \"{slug}\""))?;
-        at_once = true;
+        let game = game.ok_or_else(|| format!("there is no game \"{slug}\""))?;
+        // If it cannot be played, what it needs is seen.
+        match state.shown.iter().position(|one| *one == game) {
+            Some(at) => (state.focus, at_once) = (at, true),
+            None => {
+                state.list(game);
+                state.screen = Screen::Install;
+            }
+        }
     }
     let mut art = Vec::new();
     for game in &state.games {
@@ -231,6 +243,8 @@ fn play(options: &Options) -> Result<(), Failure> {
     let mut running: Option<Running> = None;
     let mut deaf_until = Instant::now();
     let mut pointer = egui::Pos2::ZERO;
+    let mut wheel = 0.0_f32;
+    let mut pressed = None;
     let mut hidden = false;
     let mut quitting = false;
     let mut size = (0, 0);
@@ -294,6 +308,10 @@ fn play(options: &Options) -> Result<(), Failure> {
                     match key {
                         Scancode::Left => actions.push(Action::Left),
                         Scancode::Right => actions.push(Action::Right),
+                        Scancode::Up => actions.push(Action::Up),
+                        Scancode::Down => actions.push(Action::Down),
+                        Scancode::Tab if !repeat => actions.push(Action::Version),
+                        Scancode::I if !repeat => actions.push(Action::Install),
                         Scancode::Return | Scancode::KpEnter | Scancode::Space if !repeat => {
                             actions.push(Action::Accept);
                         }
@@ -314,14 +332,29 @@ fn play(options: &Options) -> Result<(), Failure> {
                     if !paths.is_empty() {
                         window.raise();
                         journal.write(format_args!("dropped: {paths:?}"));
-                        state.keeping += usize::from(keeper.give(paths));
+                        let game = (state.screen == Screen::Install).then_some(state.listed);
+                        state.keeping += usize::from(keeper.give(paths, game));
+                    }
+                }
+                // A trackpad moves it little by little.
+                Event::MouseWheel { y, .. } if state.screen != Screen::Home => {
+                    wheel += y;
+                    while wheel.abs() >= 1.0 {
+                        actions.push(if wheel > 0.0 { Action::Up } else { Action::Down });
+                        wheel -= wheel.signum();
                     }
                 }
                 Event::MouseMotion { x, y, .. } => {
                     pointer = egui::pos2(x, y) * density / scale;
                     input.push(egui::Event::PointerMoved(pointer));
                 }
-                Event::MouseButtonDown { mouse_btn: MouseButton::Left, .. } => input.push(click(pointer, true)),
+                // Some window managers give each click twice, and the second one would play what the first one chose.
+                Event::MouseButtonDown { mouse_btn: MouseButton::Left, .. } => {
+                    if pressed.is_none_or(|last: Instant| now - last > TWICE) {
+                        input.push(click(pointer, true));
+                    }
+                    pressed = Some(now);
+                }
                 Event::MouseButtonUp { mouse_btn: MouseButton::Left, .. } => input.push(click(pointer, false)),
                 _ => {}
             }
@@ -341,8 +374,8 @@ fn play(options: &Options) -> Result<(), Failure> {
             let ending = game.ending()?;
             if let Some(ending) = ending {
                 journal.write(format_args!("it ended after {:.1} s: {ending:?}", game.since.elapsed().as_secs_f32()));
-                let index = state.playing.take().unwrap_or(state.focus);
-                if let Ending::Badly { why, log } = &ending {
+                let game = state.playing.take();
+                if let (Ending::Badly { why, log }, Some(index)) = (&ending, game) {
                     state.failed(index, why, log);
                 }
                 running = None;
@@ -421,33 +454,37 @@ fn play(options: &Options) -> Result<(), Failure> {
             250
         }));
 
-        match clicked {
-            Some(Click::Game(index)) => state.focus = index,
-            Some(Click::Play) => requests.extend(state.act(Action::Accept)),
-            Some(Click::Answer(right)) => {
-                state.act(if right { Action::Right } else { Action::Left });
-                requests.extend(state.act(Action::Accept));
-            }
-            None => {}
-        }
+        requests.extend(clicked.and_then(|click| state.click(click)));
         if clicked.is_some() || !requests.is_empty() {
             rest = Duration::ZERO;
         }
 
         match requests.into_iter().next() {
             Some(Request::Quit) => quitting = true,
-            Some(Request::Play { game, rom }) => {
+            Some(Request::Remember) => {
+                if let Err(error) = folders.remember(&state.versions) {
+                    journal.write(format_args!("the version is not remembered: {error}"));
+                }
+            }
+            Some(Request::Keep(path, game)) => {
+                journal.write(format_args!("chosen: {}", path.display()));
+                state.keeping += usize::from(keeper.give(vec![path], Some(game)));
+            }
+            Some(Request::Play { game, version }) => {
                 // In the units of the windows, as the games' programs ask for it.
                 let whole = (!options.windowed).then(|| window.size());
                 let one = &state.games[game];
                 let log = folders.logs().join(format!("{}.log", one.slug));
                 let programs = base.join("engines");
-                let started = run::command(one, &rom, &folders, &programs, whole).and_then(|command| {
-                    journal.write(format_args!("{}: {command:?}", one.slug));
-                    pads.let_go();
-                    held.release();
-                    Running::start(command, log.clone())
-                });
+                let version = &one.versions[version];
+                let found = state.library.found(&state.games, version);
+                let started =
+                    run::command(&one.slug, version, &found, &folders, &programs, whole).and_then(|command| {
+                        journal.write(format_args!("{}: {command:?}", one.slug));
+                        pads.let_go();
+                        held.release();
+                        Running::start(command, log.clone())
+                    });
                 match started {
                     Ok(one) => {
                         journal.write(format_args!("process {}", one.id()));

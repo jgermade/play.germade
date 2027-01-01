@@ -10,6 +10,7 @@ egui = { version = "0.38.1", default-features = false }
 egui_glow = "0.38.1"
 glow = "0.17"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+md-5 = "0.10"
 sdl3 = { version = "0.24.0", features = ["build-from-source-static"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

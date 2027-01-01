@@ -10,13 +10,19 @@ use std::time::{Duration, Instant};
 pub enum Action {
     Left,
     Right,
+    Up,
+    Down,
     Accept,
     Back,
+    /// The next version of the game.
+    Version,
+    /// The view to install games.
+    Install,
 }
 
 /// How far the stick goes to count, of 32,767, and how near the middle it comes back to stop.
-const PUSHED: i16 = 18_000;
-const RELEASED: i16 = 11_000;
+const PUSHED: u16 = 18_000;
+const RELEASED: u16 = 11_000;
 const FIRST: Duration = Duration::from_millis(420);
 const NEXT: Duration = Duration::from_millis(150);
 
@@ -24,6 +30,8 @@ const NEXT: Duration = Duration::from_millis(150);
 #[derive(Debug, Default)]
 pub struct Held {
     direction: Option<(Action, Instant)>,
+    /// Where the stick is, to the right and down.
+    stick: (i16, i16),
 }
 
 impl Held {
@@ -33,15 +41,23 @@ impl Held {
             Event::GamepadButtonDown { button, .. } => match button {
                 Button::DPadLeft => self.press(Action::Left, now),
                 Button::DPadRight => self.press(Action::Right, now),
+                Button::DPadUp => self.press(Action::Up, now),
+                Button::DPadDown => self.press(Action::Down, now),
+                Button::North => Some(Action::Version),
+                Button::West => Some(Action::Install),
                 Button::South | Button::Start => Some(Action::Accept),
                 Button::East => Some(Action::Back),
                 _ => None,
             },
-            Event::GamepadButtonUp { button: Button::DPadLeft | Button::DPadRight, .. } => {
+            Event::GamepadButtonUp {
+                button: Button::DPadLeft | Button::DPadRight | Button::DPadUp | Button::DPadDown,
+                ..
+            } => {
                 self.release();
                 None
             }
-            Event::GamepadAxisMotion { axis: Axis::LeftX, value, .. } => self.stick(*value, now),
+            Event::GamepadAxisMotion { axis: Axis::LeftX, value, .. } => self.stick(*value, self.stick.1, now),
+            Event::GamepadAxisMotion { axis: Axis::LeftY, value, .. } => self.stick(self.stick.0, *value, now),
             _ => None,
         }
     }
@@ -58,15 +74,20 @@ impl Held {
         self.direction = None;
     }
 
-    /// The position of the stick, from left to right.
-    pub fn stick(&mut self, x: i16, now: Instant) -> Option<Action> {
-        if x <= -PUSHED {
-            return self.press(Action::Left, now);
+    /// The position of the stick. Only the way that it is pushed the most counts.
+    pub fn stick(&mut self, x: i16, y: i16, now: Instant) -> Option<Action> {
+        self.stick = (x, y);
+        let across = x.unsigned_abs() >= y.unsigned_abs();
+        let (far, action) = match (across, if across { x } else { y } < 0) {
+            (true, true) => (x, Action::Left),
+            (true, false) => (x, Action::Right),
+            (false, true) => (y, Action::Up),
+            (false, false) => (y, Action::Down),
+        };
+        if far.unsigned_abs() >= PUSHED {
+            return self.press(action, now);
         }
-        if x >= PUSHED {
-            return self.press(Action::Right, now);
-        }
-        if x.unsigned_abs() < RELEASED.unsigned_abs() {
+        if far.unsigned_abs() < RELEASED {
             self.release();
         }
         None
@@ -92,15 +113,17 @@ mod tests {
     #[test]
     fn the_stick_moves_once_until_it_comes_back() {
         let (mut held, now) = (Held::default(), Instant::now());
-        assert_eq!(held.stick(9_000, now), None);
-        assert_eq!(held.stick(20_000, now), Some(Action::Right));
+        assert_eq!(held.stick(9_000, 0, now), None);
+        assert_eq!(held.stick(20_000, 0, now), Some(Action::Right));
         // It trembles.
         for x in [32_767, 15_000, 20_000] {
-            assert_eq!(held.stick(x, now), None);
+            assert_eq!(held.stick(x, 3_000, now), None);
         }
-        assert_eq!(held.stick(-32_768, now), Some(Action::Left));
-        assert_eq!(held.stick(0, now), None);
-        assert_eq!(held.stick(-20_000, now), Some(Action::Left));
+        assert_eq!(held.stick(-32_768, 0, now), Some(Action::Left));
+        assert_eq!(held.stick(0, 0, now), None);
+        assert_eq!(held.stick(-20_000, 0, now), Some(Action::Left));
+        assert_eq!(held.stick(-20_000, 25_000, now), Some(Action::Down));
+        assert_eq!(held.stick(0, -25_000, now), Some(Action::Up));
     }
 
     #[test]
@@ -119,7 +142,10 @@ mod tests {
     #[test]
     fn a_pad_is_understood() {
         use sdl3::sys::{
-            gamepad::{SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH},
+            gamepad::{
+                SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_EAST,
+                SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_SOUTH,
+            },
             joystick::{
                 SDL_AttachVirtualJoystick, SDL_CloseJoystick, SDL_DetachVirtualJoystick, SDL_JOYSTICK_TYPE_GAMEPAD,
                 SDL_OpenJoystick, SDL_SetJoystickVirtualAxis, SDL_SetJoystickVirtualButton, SDL_VirtualJoystickDesc,
@@ -159,6 +185,9 @@ mod tests {
         assert_eq!(then(&|| button(SDL_GAMEPAD_BUTTON_SOUTH.0, true)), [Action::Accept]);
         assert_eq!(then(&|| button(SDL_GAMEPAD_BUTTON_SOUTH.0, false)), []);
         assert_eq!(then(&|| button(SDL_GAMEPAD_BUTTON_EAST.0, true)), [Action::Back]);
+        assert_eq!(then(&|| button(SDL_GAMEPAD_BUTTON_NORTH.0, true)), [Action::Version]);
+        assert_eq!(then(&|| button(SDL_GAMEPAD_BUTTON_DPAD_DOWN.0, true)), [Action::Down]);
+        assert_eq!(then(&|| button(SDL_GAMEPAD_BUTTON_DPAD_DOWN.0, false)), []);
         assert_eq!(then(&|| axis(32_000)), [Action::Right]);
         assert_eq!(then(&|| axis(0)), []);
         assert_eq!(then(&|| axis(-32_000)), [Action::Left]);
