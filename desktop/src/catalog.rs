@@ -78,6 +78,7 @@ pub enum Run {
         package: bool,
     },
     Fightnow,
+    Gng,
 }
 
 impl Run {

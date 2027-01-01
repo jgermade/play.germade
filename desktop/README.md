@@ -1,7 +1,7 @@
 # play.germade for the desktop
 
 A native launcher (Rust, SDL3, egui) for Linux and Macs with Apple silicon, worked by a pad: made for Steam's game mode (gamescope). It opens
-each game's own program, waits for it and comes back. No browser. It is an early proof, with eight games:
+each game's own program, waits for it and comes back. No browser. It is an early proof, with nine games:
 
 | Game | Files | Program |
 |---|---|---|
@@ -9,6 +9,7 @@ each game's own program, waits for it and comes back. No browser. It is an early
 | Sonic the Hedgehog 2 | *Mega Drive*: its ROM, revision 01. *RSDK*: the `Data.rsdk` of the 2013 version | rsdk-air |
 | Sonic CD, Sonic Mania | The `Data.rsdk` of each one | rsdk-air |
 | Sonic 3 A.I.R. | The ROM of *Sonic & Knuckles + Sonic 3* (4 MB) | [Its official one](https://github.com/Eukaryot/sonic3air), downloaded apart, with rsdk-air |
+| Ghouls'n Ghosts | MAME's `ghouls.zip` | [gng](https://github.com/jgermade/gng) |
 | Street Fighter II | *The World Warrior*: MAME's `sf2.zip` (World 910522). *Champion Edition*: `sf2ce.zip` | [fightnow](https://github.com/jgermade/fightnow) |
 | Super Street Fighter II, Street Fighter Alpha 3 | `ssf2.zip`, `sfa3.zip`, and their keys if they are not inside | fightnow |
 

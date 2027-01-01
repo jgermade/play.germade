@@ -45,7 +45,7 @@ const HELP: &str = "play-germade [options]
 
   --windowed      a window, and not the whole screen: the usual on a Mac
   --fullscreen    the whole screen: the usual everywhere else
-  --play GAME     open this game at once: sonic1, sonic2, soniccd, sonicmania, sf2, ssf2, sfa3
+  --play GAME     open this game at once: sonic1, sonic2, soniccd, sonic3air, sonicmania, ghoulsnghosts, sf2, ssf2, sfa3
   --lang en|es    the language, if it is not to be the system's
   --keep-window   do not hide the launcher while a game is played
   --version
@@ -522,8 +522,8 @@ fn play(options: &Options) -> Result<(), Failure> {
                 let log = folders.logs().join(format!("{}.log", one.slug));
                 let version = &one.versions[version];
                 let found = state.library.found(&state.games, version);
-                let started =
-                    run::command(&one.slug, version, &found, &folders, &programs, whole).and_then(|command| {
+                let started = run::command(&one.slug, version, &found, &folders, &programs, whole, state.language)
+                    .and_then(|command| {
                         journal.write(format_args!("{}: {command:?}", one.slug));
                         pads.let_go();
                         held.release();

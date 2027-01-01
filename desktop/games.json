@@ -1,5 +1,5 @@
 {
-  "$comment": "The games of the desktop launcher, in its order, each with its versions: an engine of its entry in src/lib/catalog.js, whose files it takes, and how its native program is started (for rsdk-air, `files` has the names it wants, and `package` says that it downloads the official program of the game). `files` adds to those of the catalog how each is known: `sets`, the CRC-32 of every file of an arcade set, in any of its ways (those of fightnow, in crates/core/src/rom.rs; a key can also be apart); `keys`, the CRC-32 of a key; `pack`, whose data it is (desktop/src/pack.rs). null takes a file away. After a change: npm run desktop:catalog",
+  "$comment": "The games of the desktop launcher, in its order, each with its versions: an engine of its entry in src/lib/catalog.js, whose files it takes, and how its native program is started (for rsdk-air, `files` has the names it wants, and `package` says that it downloads the official program of the game). `files` adds to those of the catalog how each is known: `sets`, the CRC-32 of every file of an arcade set, in any of its ways (those of fightnow, in crates/core/src/rom.rs, and of gng, in crates/gng-rom/src/lib.rs; a key can also be apart); `keys`, the CRC-32 of a key; `pack`, whose data it is (desktop/src/pack.rs). null takes a file away. `description` takes the place of the one of the web. After a change: npm run desktop:catalog",
   "games": [
     {
       "slug": "sonic1",
@@ -143,6 +143,35 @@
             "Data.rsdk": {
               "file": "SonicMania.rsdk",
               "pack": "mania"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "slug": "ghoulsnghosts",
+      "versions": [
+        {
+          "id": "arcade",
+          "label": "",
+          "engine": "gng",
+          "description": {
+            "en": "The arcade game on a new engine written in Rust: widescreen, saved games, and keyboard or gamepad. You bring the arcade ROM set, a .zip.",
+            "es": "La recreativa con un motor nuevo escrito en Rust: pantalla ancha, partidas guardadas y teclado o mando. El set de ROMs de la recreativa, un .zip, lo aportas tú."
+          },
+          "run": {
+            "program": "gng"
+          },
+          "files": {
+            "ghouls.zip": {
+              "sets": [
+                [
+                  "166a58a2", "7ac8407a", "f734b2be", "03d3e714", "3ea1b0f2", "0ba9c0b0", "5d760ab9", "4ba90b59",
+                  "4bdee9de", "ae24bb19", "d34e271a", "3f70dd37", "7e69e2e6", "37c9b6c6", "2f1345b4", "3c2a212a",
+                  "889aac05", "bcc0f28c", "2a40166a", "20f85c03", "8426144b", "da088d61", "17e11df0", "f187ba1c",
+                  "29f79c78", "3692f6e5"
+                ]
+              ]
             }
           }
         }

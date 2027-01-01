@@ -292,6 +292,70 @@
     ]
   },
   {
+    "slug": "ghoulsnghosts",
+    "title": "Ghouls’n Ghosts",
+    "year": 1988,
+    "cover": "gng_cover.jpg",
+    "accent": "#c2410c",
+    "versions": [
+      {
+        "id": "arcade",
+        "label": "",
+        "description": {
+          "en": "The arcade game on a new engine written in Rust: widescreen, saved games, and keyboard or gamepad. You bring the arcade ROM set, a .zip.",
+          "es": "La recreativa con un motor nuevo escrito en Rust: pantalla ancha, partidas guardadas y teclado o mando. El set de ROMs de la recreativa, un .zip, lo aportas tú."
+        },
+        "engine": "gng",
+        "files": [
+          {
+            "file": "ghouls.zip",
+            "accept": [
+              ".zip"
+            ],
+            "label": {
+              "en": "Ghouls’n Ghosts’ ROM set (ghouls.zip)",
+              "es": "Set de ROMs de Ghouls’n Ghosts (ghouls.zip)"
+            },
+            "optional": false,
+            "sets": [
+              [
+                "166a58a2",
+                "7ac8407a",
+                "f734b2be",
+                "03d3e714",
+                "3ea1b0f2",
+                "0ba9c0b0",
+                "5d760ab9",
+                "4ba90b59",
+                "4bdee9de",
+                "ae24bb19",
+                "d34e271a",
+                "3f70dd37",
+                "7e69e2e6",
+                "37c9b6c6",
+                "2f1345b4",
+                "3c2a212a",
+                "889aac05",
+                "bcc0f28c",
+                "2a40166a",
+                "20f85c03",
+                "8426144b",
+                "da088d61",
+                "17e11df0",
+                "f187ba1c",
+                "29f79c78",
+                "3692f6e5"
+              ]
+            ]
+          }
+        ],
+        "run": {
+          "program": "gng"
+        }
+      }
+    ]
+  },
+  {
     "slug": "sf2",
     "title": "Street Fighter II",
     "year": 1991,

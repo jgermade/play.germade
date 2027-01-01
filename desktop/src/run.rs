@@ -1,7 +1,7 @@
 //! Starts a game's program, and waits for it. Each game is a process of its own: if it breaks, the launcher stays.
 
 use crate::{
-    catalog::{Run, Version},
+    catalog::{Language, Run, Version},
     files::Folders,
 };
 use std::{
@@ -24,6 +24,7 @@ pub fn command(
     folders: &Folders,
     programs: &Path,
     screen: Option<(u32, u32)>,
+    language: Language,
 ) -> io::Result<Command> {
     let home = folders.engine(&version.engine);
     match &version.run {
@@ -73,6 +74,16 @@ pub fn command(
             let mut command = program(programs, "fightnow")?;
             // The first one is the set. Its key, if it is apart, is found next to it.
             command.args(found.iter().flatten().next()).env("XDG_DATA_HOME", home);
+            Ok(command)
+        }
+        Run::Gng => {
+            let data = home.join(slug);
+            if screen.is_some() {
+                first(&data.join("settings.txt"), "fullscreen=1\n")?;
+            }
+            let mut command = program(programs, "gng")?;
+            command.arg("--data").arg(data).args(["--lang", language.pick("en", "es")]);
+            command.args(found.iter().flatten().next());
             Ok(command)
         }
     }
@@ -258,7 +269,7 @@ mod tests {
     /// Programs that do nothing, in their places.
     fn setup(folder: &Temporary) -> (Folders, PathBuf, PathBuf) {
         let programs = folder.0.join("engines");
-        for name in ["rsdk-air", "fightnow"] {
+        for name in ["rsdk-air", "fightnow", "gng"] {
             fs::create_dir_all(programs.join(name)).unwrap();
             let program = programs.join(name).join(name);
             fs::write(&program, "#!/bin/sh\n").unwrap();
@@ -282,7 +293,16 @@ mod tests {
         let (folders, programs, rom) = setup(&folder);
         let data = folders.root.join("hedge/sonic2");
         let start = |found: [Option<PathBuf>; 2]| {
-            command("sonic2", &of("sonic2", "megadrive"), &found, &folders, &programs, Some((1920, 1080))).unwrap()
+            command(
+                "sonic2",
+                &of("sonic2", "megadrive"),
+                &found,
+                &folders,
+                &programs,
+                Some((1920, 1080)),
+                Language::English,
+            )
+            .unwrap()
         };
         // The second time the links are there already.
         for _ in 0..2 {
@@ -309,7 +329,9 @@ mod tests {
             ("soniccd", "soniccd", "rsdkv3/soniccd/roms/SonicCD.rsdk"),
             ("sonicmania", "mania", "rsdkv5/sonicmania/roms/SonicMania.rsdk"),
         ] {
-            let command = command(slug, &of(slug, "rsdk"), &[Some(rom.clone())], &folders, &programs, None).unwrap();
+            let command =
+                command(slug, &of(slug, "rsdk"), &[Some(rom.clone())], &folders, &programs, None, Language::English)
+                    .unwrap();
             assert_eq!(command.get_args().nth(1), Some(OsStr::new(game)));
             assert_eq!(fs::read_link(folders.root.join(link)).unwrap(), rom);
         }
@@ -327,7 +349,9 @@ mod tests {
             ("sonicmania", "rsdkv5/sonicmania/saves/mania/Settings.ini", "windowed=n"),
         ] {
             let (version, settings) = (of(slug, "rsdk"), folders.root.join(settings));
-            let start = |screen| command(slug, &version, &[Some(rom.clone())], &folders, &programs, screen).unwrap();
+            let start = |screen| {
+                command(slug, &version, &[Some(rom.clone())], &folders, &programs, screen, Language::English).unwrap()
+            };
             start(None);
             assert!(!settings.exists());
             let command = start(Some((1280, 720)));
@@ -346,8 +370,16 @@ mod tests {
         let (folders, programs, rom) = setup(&folder);
         let data = folders.root.join("sonic3air/sonic3air");
         let found = [Some(rom.clone())];
-        let command =
-            command("sonic3air", &of("sonic3air", "air"), &found, &folders, &programs, Some((1280, 720))).unwrap();
+        let command = command(
+            "sonic3air",
+            &of("sonic3air", "air"),
+            &found,
+            &folders,
+            &programs,
+            Some((1280, 720)),
+            Language::English,
+        )
+        .unwrap();
         assert!(command.get_args().eq(["--game", "s3air", "--data-root", data.to_str().unwrap()].map(OsStr::new)));
         assert!(command.get_envs().eq([(OsStr::new("XDG_DATA_HOME"), Some(data.as_os_str()))]));
         assert_eq!(fs::read_link(data.join("roms/Sonic3K.md")).unwrap(), rom);
@@ -364,8 +396,8 @@ mod tests {
             fs::write(place.join(name), "mine").unwrap();
         }
         let version = of("sonic2", "megadrive");
-        assert!(command("sonic2", &version, &[Some(rom), None], &folders, &programs, None).is_err());
-        assert!(command("sonic2", &version, &[None, None], &folders, &programs, None).is_ok());
+        assert!(command("sonic2", &version, &[Some(rom), None], &folders, &programs, None, Language::English).is_err());
+        assert!(command("sonic2", &version, &[None, None], &folders, &programs, None, Language::English).is_ok());
         for name in ["Sonic2.md", "SonicDefinitive.md"] {
             assert_eq!(fs::read_to_string(place.join(name)).unwrap(), "mine");
         }
@@ -377,7 +409,10 @@ mod tests {
         let folder = Temporary::new();
         let (folders, programs, rom) = setup(&folder);
         let found = [Some(rom.clone()), None];
-        let start = || command("ssf2", &of("ssf2", "arcade"), &found, &folders, &programs, Some((1280, 720))).unwrap();
+        let start = || {
+            command("ssf2", &of("ssf2", "arcade"), &found, &folders, &programs, Some((1280, 720)), Language::English)
+                .unwrap()
+        };
         let settings = folders.root.join("fightnow/fightnow/fightnow/settings.txt");
         let command = start();
         assert!(command.get_args().eq([rom.as_os_str()]));
@@ -389,11 +424,26 @@ mod tests {
     }
 
     #[test]
+    fn gng_has_all_in_our_folder() {
+        let folder = Temporary::new();
+        let (folders, programs, rom) = setup(&folder);
+        let version = of("ghoulsnghosts", "arcade");
+        let screen = Some((1280, 720));
+        let command =
+            command("ghoulsnghosts", &version, &[Some(rom.clone())], &folders, &programs, screen, Language::Spanish)
+                .unwrap();
+        let data = folders.root.join("gng/ghoulsnghosts");
+        let expected = ["--data".as_ref(), data.as_os_str(), "--lang".as_ref(), "es".as_ref(), rom.as_os_str()];
+        assert!(command.get_args().eq(expected));
+        assert_eq!(fs::read_to_string(data.join("settings.txt")).unwrap(), "fullscreen=1\n");
+    }
+
+    #[test]
     fn a_program_that_is_not_there_is_an_error() {
         let folder = Temporary::new();
         let (folders, _, rom) = setup(&folder);
         let version = of("sf2", "world-warrior");
-        let error = command("sf2", &version, &[Some(rom)], &folders, &folder.0, None).unwrap_err();
+        let error = command("sf2", &version, &[Some(rom)], &folders, &folder.0, None, Language::English).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
     }
 }

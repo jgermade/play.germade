@@ -11,8 +11,8 @@ import { GAMES } from '../src/lib/catalog.js';
 const CHOSEN = new URL('../desktop/games.json', import.meta.url);
 export const OUTPUT = new URL('../desktop/catalog.json', import.meta.url);
 
-/** A version of a game: an engine of the catalog, and what `files` changes in its files (null: it does not take that one). */
-function version(game, { id, label, engine, run, files: changes = {} }) {
+/** A version of a game: an engine of the catalog, its own `description` if the web's is not right here, and what `files` changes in its files (null: it does not take that one). */
+function version(game, { id, label, engine, run, description: own, files: changes = {} }) {
   const other = (game.engines ?? []).find((one) => one.id === engine);
   if (!other && game.engine !== engine) throw new Error(`desktop/games.json: ${game.slug} has no engine "${engine}"`);
   const { description, install } = { ...game, ...other };
@@ -22,7 +22,7 @@ function version(game, { id, label, engine, run, files: changes = {} }) {
   const files = all.filter(({ file }) => changes[file] !== null).map(({ file, accept, sha256, label, optional = false }) => ({
     file, accept, ...(sha256 && { sha256 }), label, optional, ...changes[file],
   }));
-  return { id, label, description, engine, files, run };
+  return { id, label, description: own ?? description, engine, files, run };
 }
 
 /** @param {{ slug: string, versions: object[] }} chosen */
