@@ -7,9 +7,9 @@ use crate::{
     state::{Dialog, State},
 };
 use egui::{
-    Align, Align2, Color32, ColorImage, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id,
-    Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2, epaint::RectShape,
-    pos2, text::LayoutJob, vec2,
+    Align, Align2, Color32, ColorImage, Context, CornerRadius, CursorIcon, FontData, FontDefinitions, FontFamily,
+    FontId, Id, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2,
+    epaint::RectShape, pos2, text::LayoutJob, vec2,
 };
 use std::{path::Path, sync::Arc};
 
@@ -121,6 +121,8 @@ pub fn draw(ui: &mut Ui, state: &State, art: &[Art]) -> Option<Click> {
 
     painter.text(pos2(GUTTER, 52.0), Align2::LEFT_CENTER, "play.germade", bold(24.0), TEXT);
 
+    // Under a dialog, or while a game opens, nothing of this can be clicked.
+    let free = state.dialog.is_none() && state.playing.is_none();
     let mut click = None;
     // The covers move when they do not fit.
     let step = TILE + GAP;
@@ -147,12 +149,12 @@ pub fn draw(ui: &mut Ui, state: &State, art: &[Art]) -> Option<Click> {
             Stroke::new(3.0, faded(Color32::WHITE, near)),
             StrokeKind::Outside,
         );
-        if ui.interact(tile, Id::unique(("game", index)), Sense::click()).clicked() {
+        if free && clicked(ui, tile, Id::unique(("game", index))) {
             click = Some(if index == state.focus { Click::Play } else { Click::Game(index) });
         }
     }
 
-    if draw_details(ui, &painter, state) {
+    if draw_details(ui, &painter, state, free) {
         click = Some(Click::Play);
     }
     draw_hints(&painter, screen, state);
@@ -164,11 +166,35 @@ pub fn draw(ui: &mut Ui, state: &State, art: &[Art]) -> Option<Click> {
         painter.text(screen.center(), Align2::CENTER_CENTER, text, bold(26.0), TEXT);
         return None;
     }
-    match &state.dialog {
-        // Under it nothing can be clicked.
+    let click = match &state.dialog {
         Some(dialog) => draw_dialog(ui, &painter, screen, dialog, state.language),
         None => click,
+    };
+    if state.dragging {
+        draw_drop(&painter, screen, state.language);
+    } else if state.keeping > 0 {
+        let word = state.language.pick("Looking at the files…", "Mirando los archivos…");
+        painter.text(pos2(screen.right() - GUTTER, 52.0), Align2::RIGHT_CENTER, word, medium(16.0), SOFT);
     }
+    click
+}
+
+/// Where the files that are dragged can be dropped: everywhere.
+fn draw_drop(painter: &Painter, screen: Rect, language: Language) {
+    painter.rect_filled(screen, 0.0, faded(BACKGROUND, 0.86));
+    let stroke = Stroke::new(3.0, faded(Color32::WHITE, 0.5));
+    painter.rect_stroke(screen.shrink(28.0), CornerRadius::same(28), stroke, StrokeKind::Inside);
+    let middle = screen.center();
+    let title = language.pick("Drop your ROMs here", "Suelta aquí tus ROMs");
+    painter.text(middle - vec2(0.0, 16.0), Align2::CENTER_CENTER, title, bold(34.0), TEXT);
+    let text = language
+        .pick("They are copied. Your files stay where they are.", "Se copian. Tus archivos se quedan donde están.");
+    painter.text(middle + vec2(0.0, 26.0), Align2::CENTER_CENTER, text, medium(18.0), SOFT);
+}
+
+/// Whether a place was clicked. The pointer is a hand over it.
+fn clicked(ui: &Ui, place: Rect, id: Id) -> bool {
+    ui.interact(place, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand).clicked()
 }
 
 fn draw_backdrop(painter: &Painter, context: &Context, screen: Rect, state: &State, art: &[Art]) {
@@ -199,7 +225,7 @@ fn draw_backdrop(painter: &Painter, context: &Context, screen: Rect, state: &Sta
 }
 
 /// The chosen game. Returns whether its button was clicked.
-fn draw_details(ui: &Ui, painter: &Painter, state: &State) -> bool {
+fn draw_details(ui: &Ui, painter: &Painter, state: &State, free: bool) -> bool {
     let (game, status) = (&state.games[state.focus], &state.statuses[state.focus]);
     let language = state.language;
     let screen = ui.ctx().content_rect();
@@ -226,15 +252,15 @@ fn draw_details(ui: &Ui, painter: &Painter, state: &State) -> bool {
 
     let word = if ready { language.pick("Play", "Jugar") } else { language.pick("What it needs", "Qué necesita") };
     let place = Rect::from_min_size(pos2(GUTTER, bottom + 16.0), vec2(if ready { 150.0 } else { 190.0 }, 46.0));
-    button(ui, painter, place, word, true, "play")
+    button(free.then_some(ui), painter, place, word, true, "play")
 }
 
-/// A button. The chosen one is white.
-fn button(ui: &Ui, painter: &Painter, place: Rect, word: &str, chosen: bool, id: &str) -> bool {
+/// A button, that only can be clicked with `ui`. The chosen one is white.
+fn button(ui: Option<&Ui>, painter: &Painter, place: Rect, word: &str, chosen: bool, id: &str) -> bool {
     let (fill, color) = if chosen { (TEXT, BACKGROUND) } else { (faded(Color32::WHITE, 0.09), TEXT) };
     painter.rect_filled(place, CornerRadius::same(23), fill);
     painter.text(place.center(), Align2::CENTER_CENTER, word, bold(17.0), color);
-    ui.interact(place, Id::unique(id), Sense::click()).clicked()
+    ui.is_some_and(|ui| clicked(ui, place, Id::unique(id)))
 }
 
 fn draw_hints(painter: &Painter, screen: Rect, state: &State) {
@@ -285,12 +311,12 @@ fn draw_dialog(ui: &Ui, painter: &Painter, screen: Rect, dialog: &Dialog, langua
     };
     match dialog {
         Dialog::Quit(on_quit) => {
-            let no = button(ui, painter, place(1.0), language.pick("Stay", "Quedarse"), !on_quit, "no");
-            let yes = button(ui, painter, place(0.0), language.pick("Quit", "Salir"), *on_quit, "yes");
+            let no = button(Some(ui), painter, place(1.0), language.pick("Stay", "Quedarse"), !on_quit, "no");
+            let yes = button(Some(ui), painter, place(0.0), language.pick("Quit", "Salir"), *on_quit, "yes");
             (no || yes).then_some(Click::Answer(yes))
         }
         Dialog::Notice { .. } => {
-            let seen = button(ui, painter, place(0.0), language.pick("Got it", "Entendido"), true, "seen");
+            let seen = button(Some(ui), painter, place(0.0), language.pick("Got it", "Entendido"), true, "seen");
             seen.then_some(Click::Answer(false))
         }
     }

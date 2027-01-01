@@ -63,6 +63,31 @@
         "accept": [
           ".zip"
         ],
+        "crc32": [
+          "fe39ee33",
+          "fb92cd74",
+          "69a0a301",
+          "5e22db70",
+          "8bf9f1e5",
+          "626ef934",
+          "bb4af315",
+          "c02a13eb",
+          "22c9cc8e",
+          "57213be8",
+          "ba529b4f",
+          "4b1b33a8",
+          "2c7e2229",
+          "b5548f17",
+          "14b84312",
+          "5e9cd89a",
+          "994bfa58",
+          "3e66ad9d",
+          "c1befaa8",
+          "0627c831",
+          "a4823a1b",
+          "7f162009",
+          "beade53f"
+        ],
         "label": {
           "en": "The World Warrior’s ROM set (sf2.zip)",
           "es": "Set de ROMs de The World Warrior (sf2.zip)"
@@ -73,6 +98,26 @@
         "file": "sf2ce.zip",
         "accept": [
           ".zip"
+        ],
+        "crc32": [
+          "3f846b74",
+          "99f1cca4",
+          "925a7877",
+          "03b0d852",
+          "840289ec",
+          "cdb5f027",
+          "e2799472",
+          "ba8a2761",
+          "e584bfb5",
+          "21e3f87d",
+          "befc47df",
+          "960687d5",
+          "978ecd18",
+          "d6ec9a0a",
+          "ed2c67f6",
+          "08f6b60e",
+          "7f162009",
+          "beade53f"
         ],
         "label": {
           "en": "Champion Edition’s ROM set (sf2ce.zip)",

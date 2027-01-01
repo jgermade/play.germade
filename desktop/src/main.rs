@@ -1,6 +1,7 @@
 //! play.germade for the desktop: shows the games, starts the program of the one that is chosen, and comes back.
 
 mod catalog;
+mod drop;
 mod files;
 mod input;
 mod journal;
@@ -9,6 +10,7 @@ mod state;
 mod ui;
 
 use catalog::Language;
+use drop::Keeper;
 use files::Folders;
 use glow::HasContext;
 use input::{Action, Held};
@@ -19,7 +21,7 @@ use sdl3::{
     event::{Event, WindowEvent},
     gamepad::Gamepad,
     keyboard::Scancode,
-    mouse::MouseButton,
+    mouse::{Cursor, MouseButton, SystemCursor},
     video::{GLProfile, SwapInterval, Window},
 };
 use state::{Request, State};
@@ -43,7 +45,7 @@ const HELP: &str = "play-germade [options]
   --keep-window   do not hide the launcher while a game is played
   --version
 
-The games' files go in ~/.local/share/play.germade/roms/, or on a Mac in
+The games' files can be dropped on the window. They go in ~/.local/share/play.germade/roms/, or on a Mac in
 ~/Library/Application Support/play.germade/roms/";
 
 /// The window goes when the game's is there, or after this.
@@ -214,6 +216,14 @@ fn play(options: &Options) -> Result<(), Failure> {
         }
     }
 
+    let keeper = Keeper::new(folders.roms());
+    let mut dropping = Vec::new();
+    // Without them the pointer is always the same.
+    let cursors = Cursor::from_system(SystemCursor::Arrow).and_then(|arrow| {
+        let hand = Cursor::from_system(SystemCursor::Hand)?;
+        Ok([arrow, hand])
+    });
+    let mut is_hand = false;
     let mut pads = Pads::default();
     pads.take(&sdl, &mut journal);
     let mut events = sdl.event_pump()?;
@@ -241,6 +251,7 @@ fn play(options: &Options) -> Result<(), Failure> {
                 Event::Quit { .. } => quitting = true,
                 Event::Window { win_event, .. } => match win_event {
                     WindowEvent::CloseRequested => quitting = true,
+                    WindowEvent::MouseLeave => input.push(egui::Event::PointerGone),
                     WindowEvent::FocusGained if running.is_none() => state.look(),
                     WindowEvent::FocusLost if running.is_some() && !hidden && !options.keep_window => {
                         hide(&mut window, &mut hidden, &mut journal);
@@ -294,6 +305,18 @@ fn play(options: &Options) -> Result<(), Failure> {
                         _ => {}
                     }
                 }
+                Event::DropBegin { .. } => state.dragging = running.is_none(),
+                Event::DropFile { filename, .. } if running.is_none() => dropping.push(PathBuf::from(filename)),
+                // Also when they go away without being dropped.
+                Event::DropComplete { .. } => {
+                    state.dragging = false;
+                    let paths = std::mem::take(&mut dropping);
+                    if !paths.is_empty() {
+                        window.raise();
+                        journal.write(format_args!("dropped: {paths:?}"));
+                        state.keeping += usize::from(keeper.give(paths));
+                    }
+                }
                 Event::MouseMotion { x, y, .. } => {
                     pointer = egui::pos2(x, y) * density / scale;
                     input.push(egui::Event::PointerMoved(pointer));
@@ -304,6 +327,10 @@ fn play(options: &Options) -> Result<(), Failure> {
             }
         }
         actions.extend(held.repeat(now));
+        if let Some(dropped) = keeper.done() {
+            journal.write(format_args!("{dropped:?}"));
+            state.kept(&dropped);
+        }
 
         // The game that is played.
         let mut came_back = false;
@@ -372,12 +399,27 @@ fn play(options: &Options) -> Result<(), Failure> {
         };
         let mut clicked = None;
         let mut output = egui.run_ui(raw, |ui| clicked = ui::draw(ui, &state, &art).or(clicked));
+        if let Ok([arrow, hand]) = &cursors {
+            let over = output.platform_output.cursor_icon == egui::CursorIcon::PointingHand;
+            if over != is_hand {
+                if over {
+                    hand.set()
+                } else {
+                    arrow.set()
+                }
+                is_hand = over;
+            }
+        }
         let shapes = egui.tessellate(output.shapes, output.pixels_per_point);
         painter.clear([size.0, size.1], [0.0, 0.0, 0.0, 1.0]);
         painter.paint_and_update_textures([size.0, size.1], scale, &shapes, &mut output.textures_delta);
         window.gl_swap_window();
         rest = output.viewport_output.values().map(|one| one.repaint_delay).min().unwrap_or_default();
-        rest = rest.min(Duration::from_millis(if held.is_held() || running.is_some() { 16 } else { 250 }));
+        rest = rest.min(Duration::from_millis(if held.is_held() || running.is_some() || state.keeping > 0 {
+            16
+        } else {
+            250
+        }));
 
         match clicked {
             Some(Click::Game(index)) => state.focus = index,

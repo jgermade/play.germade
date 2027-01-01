@@ -8,7 +8,7 @@ use std::{
 };
 
 /// No cartridge is larger. What is larger is not read whole only to know that it is another thing.
-const LARGEST_HASHED: u64 = 16 << 20;
+pub const LARGEST_HASHED: u64 = 16 << 20;
 
 /// `~/.local/share/play.germade`, or in `~/Library/Application Support` on a Mac: the player's files in `roms/`, and a folder for each engine.
 #[derive(Debug, Clone)]
@@ -62,7 +62,7 @@ pub fn status(game: &Game, roms: &Path) -> Status {
 }
 
 /// With a known hash any name does, as long as it is of a kind that is accepted. Without it, the name is what counts.
-fn find(wanted: &GameFile, roms: &Path) -> Status {
+pub fn find(wanted: &GameFile, roms: &Path) -> Status {
     let mut files: Vec<PathBuf> = fs::read_dir(roms)
         .into_iter()
         .flatten()
@@ -88,7 +88,12 @@ fn sha256(path: &Path) -> io::Result<String> {
     if fs::metadata(path)?.len() > LARGEST_HASHED {
         return Err(io::Error::other("too large"));
     }
-    Ok(Sha256::digest(fs::read(path)?).iter().map(|byte| format!("{byte:02x}")).collect())
+    Ok(hash(&fs::read(path)?))
+}
+
+/// The SHA-256 of some data, as the catalog writes it.
+pub fn hash(data: &[u8]) -> String {
+    Sha256::digest(data).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 #[cfg(test)]

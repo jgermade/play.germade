@@ -50,6 +50,9 @@ pub struct GameFile {
     pub file: String,
     pub accept: Vec<String>,
     pub sha256: Option<String>,
+    /// Of an arcade set, the CRC-32 of each file that has to be in the `.zip`, as `0a1b2c3d`.
+    #[serde(default)]
+    pub crc32: Vec<String>,
     pub label: Text,
     pub optional: bool,
 }

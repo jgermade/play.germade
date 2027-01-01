@@ -11,16 +11,18 @@ import { GAMES } from '../src/lib/catalog.js';
 const CHOSEN = new URL('../desktop/games.json', import.meta.url);
 export const OUTPUT = new URL('../desktop/catalog.json', import.meta.url);
 
-/** @param {{ slug: string, engine: string, run: object }} chosen */
-export function desktopGame({ slug, engine, run }, games = GAMES) {
+/** @param {{ slug: string, engine: string, run: object, sets?: Record<string, string[]> }} chosen */
+export function desktopGame({ slug, engine, run, sets = {} }, games = GAMES) {
   const game = games.find((one) => one.slug === slug);
   if (!game) throw new Error(`desktop/games.json: there is no game "${slug}" in the catalog`);
   const other = (game.engines ?? []).find((one) => one.id === engine);
   if (!other && game.engine !== engine) throw new Error(`desktop/games.json: ${slug} has no engine "${engine}"`);
   const { title, year, description, cover, accent, install } = { ...game, ...other };
   const files = Object.values(install).map(({ file, accept, sha256, label, optional = false }) => ({
-    file, accept, ...(sha256 && { sha256 }), label, optional,
+    file, accept, ...(sha256 && { sha256 }), ...(sets[file] && { crc32: sets[file] }), label, optional,
   }));
+  const lost = Object.keys(sets).find((file) => !files.some((one) => one.file === file));
+  if (lost) throw new Error(`desktop/games.json: ${slug} has no file "${lost}"`);
   return { slug, title, year, description, cover: basename(cover), accent, engine, files, run };
 }
 

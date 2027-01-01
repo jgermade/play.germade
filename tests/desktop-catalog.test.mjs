@@ -24,6 +24,16 @@ test('the files are those of the engine that was chosen', () => {
   assert.deepEqual(files('hedge'), ['sonic2.bin', 'definitive.bin']);
 });
 
+test('each file can be known by what it has', () => {
+  for (const { files } of JSON.parse(exported())) {
+    for (const { file, sha256, crc32 } of files) {
+      assert.ok(sha256 || crc32?.length, file);
+      for (const one of crc32 ?? []) assert.match(one, /^[0-9a-f]{8}$/);
+    }
+  }
+  assert.throws(() => desktopGame({ slug: 'sf2', engine: 'fightnow', run: {}, sets: { 'x.zip': [] } }), /no file "x.zip"/);
+});
+
 test('a game or an engine that is not in the catalog is an error', () => {
   assert.throws(() => desktopGame({ slug: 'nope', engine: 'hedge', run: {} }), /no game "nope"/);
   assert.throws(() => desktopGame({ slug: 'sonic2', engine: 'nope', run: {} }), /no engine "nope"/);
