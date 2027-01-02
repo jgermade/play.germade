@@ -25,5 +25,18 @@
       "asset": "fightnow-macos-arm64.tar.gz",
       "sha256": "b716d52426df2ec14132590a51c8d100465fcca2c0bb5ba9f64b6115cfe2db28"
     }
+  },
+  "gng": {
+    "repo": "jgermade/gng",
+    "linux-x86_64": {
+      "version": "0.7.0",
+      "asset": "gng-linux-x86_64.tar.gz",
+      "sha256": "f75d4bc5f52666fdf586308bce582732a3e26228965bbc9fc26ac51f65405f10"
+    },
+    "macos-arm64": {
+      "version": "0.7.0",
+      "asset": "gng-macos-arm64.tar.gz",
+      "sha256": "eb27aa6b25454c5869675d14e845917aee8b92ff7751935465e201555c323412"
+    }
   }
 }

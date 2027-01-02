@@ -45,4 +45,10 @@ if "$air" --package s3air --data-root "$data"; then
   screencapture -x dist/smoke/sonic3air.png || true
   kill "$launcher"; wait "$launcher"
 fi
+
+# Ghouls'n Ghosts' own, without its ROMs: it asks for them.
+"$(dirname "$app")/../Resources/engines/gng/gng" --data "$XDG_DATA_HOME/gng" & game=$!
+sleep 5
+screencapture -x dist/smoke/gng.png || true
+kill "$game"; wait "$game" || true
 cat dist/smoke/launcher.log "$log"
